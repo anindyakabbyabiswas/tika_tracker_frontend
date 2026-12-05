@@ -1,0 +1,5 @@
+export const dictionary = {
+  en: { home: 'Home', family: 'Family', scan: 'Scan', alerts: 'Alerts', profile: 'Profile', upNext: 'Up next', allCaught: 'All caught up', familyTitle: 'Your family', rabies: 'Animal bite', title: 'Every dose, together', dueToday: 'Due today', dueSoon: 'Due soon', overdue: 'Overdue', seeAll: 'See all', quickActions: 'Quick actions', scanCard: 'Scan old EPI card', reminders: 'Reminder preview', clinicView: 'Partner portals', familyApp: 'Family app' },
+  bn: { home: 'হোম', family: 'পরিবার', scan: 'স্ক্যান', alerts: 'সতর্কতা', profile: 'প্রোফাইল', upNext: 'পরবর্তী টিকা', allCaught: 'সব টিকা সম্পন্ন', familyTitle: 'আপনার পরিবার', rabies: 'পশুর কামড়', title: 'পরিবারের সবার টিকা, একসাথে', dueToday: 'আজ টিকা', dueSoon: 'শীঘ্রই টিকা', overdue: 'বাকি আছে', seeAll: 'সব দেখুন', quickActions: 'দ্রুত কাজ', scanCard: 'পুরনো ইপিআই কার্ড স্ক্যান', reminders: 'রিমাইন্ডার দেখুন', clinicView: 'পার্টনার পোর্টাল', familyApp: 'পরিবার অ্যাপ' }
+} as const
+export type Language = keyof typeof dictionary
