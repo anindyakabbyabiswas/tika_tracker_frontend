@@ -1,0 +1,133 @@
+{
+  "version": "2026.12-draft1",
+  "reviewed": false,
+  "review_note": "DRAFT for the demo. Every series must be checked by a doctor against the cited source before real use. Ages and intervals are in days.",
+  "vaccines": {
+    "BCG": { "en": "BCG", "bn": "বিসিজি" },
+    "OPV": { "en": "OPV (polio drops)", "bn": "ওপিভি (পোলিও)" },
+    "PENTA": { "en": "Pentavalent", "bn": "পেন্টাভ্যালেন্ট" },
+    "PCV": { "en": "PCV (pneumonia)", "bn": "পিসিভি (নিউমোনিয়া)" },
+    "FIPV": { "en": "fIPV (polio injection)", "bn": "এফআইপিভি" },
+    "MR": { "en": "MR (measles-rubella)", "bn": "এমআর (হাম-রুবেলা)" },
+    "TD": { "en": "Td", "bn": "টিডি" },
+    "HPV": { "en": "HPV", "bn": "এইচপিভি" },
+    "RABIES": { "en": "Rabies PEP", "bn": "জলাতঙ্ক টিকা" },
+    "FLU": { "en": "Influenza", "bn": "ইনফ্লুয়েঞ্জা" },
+    "MEN_ACWY": { "en": "Meningococcal ACWY", "bn": "মেনিনজাইটিস এসিডব্লিউওয়াই" }
+  },
+  "series": [
+    {
+      "id": "bcg", "course": "epi", "vaccine": "BCG",
+      "applies": { "max_age_days": 365 },
+      "doses": [{ "no": 1, "label": "Birth dose", "min_age_days": 0 }],
+      "due_window_days": 14, "escalate_after_hours": 24,
+      "source": "DGHS Bangladesh EPI schedule", "reviewed": false
+    },
+    {
+      "id": "opv", "course": "epi", "vaccine": "OPV",
+      "applies": { "max_age_days": 730 },
+      "doses": [
+        { "no": 0, "label": "Dose 0", "min_age_days": 0 },
+        { "no": 1, "label": "Dose 1", "min_age_days": 42 },
+        { "no": 2, "label": "Dose 2", "min_age_days": 70, "min_interval_days": 28 },
+        { "no": 3, "label": "Dose 3", "min_age_days": 98, "min_interval_days": 28 }
+      ],
+      "due_window_days": 14, "escalate_after_hours": 24,
+      "source": "DGHS Bangladesh EPI schedule (OPV-0 taken from the team brief: confirm it is in the current schedule)", "reviewed": false
+    },
+    {
+      "id": "penta", "course": "epi", "vaccine": "PENTA",
+      "applies": { "max_age_days": 730 },
+      "doses": [
+        { "no": 1, "label": "Dose 1", "min_age_days": 42 },
+        { "no": 2, "label": "Dose 2", "min_age_days": 70, "min_interval_days": 28 },
+        { "no": 3, "label": "Dose 3", "min_age_days": 98, "min_interval_days": 28 }
+      ],
+      "due_window_days": 14, "escalate_after_hours": 24,
+      "source": "DGHS Bangladesh EPI schedule", "reviewed": false
+    },
+    {
+      "id": "pcv", "course": "epi", "vaccine": "PCV",
+      "applies": { "max_age_days": 730 },
+      "doses": [
+        { "no": 1, "label": "Dose 1", "min_age_days": 42 },
+        { "no": 2, "label": "Dose 2", "min_age_days": 70, "min_interval_days": 28 },
+        { "no": 3, "label": "Dose 3", "min_age_days": 126, "min_interval_days": 56 }
+      ],
+      "due_window_days": 14, "escalate_after_hours": 24,
+      "source": "DGHS Bangladesh EPI schedule (third dose at 18 weeks: confirm)", "reviewed": false
+    },
+    {
+      "id": "fipv", "course": "epi", "vaccine": "FIPV",
+      "applies": { "max_age_days": 730 },
+      "doses": [
+        { "no": 1, "label": "Dose 1", "min_age_days": 42 },
+        { "no": 2, "label": "Dose 2", "min_age_days": 98, "min_interval_days": 56 }
+      ],
+      "due_window_days": 14, "escalate_after_hours": 24,
+      "source": "DGHS Bangladesh EPI schedule", "reviewed": false
+    },
+    {
+      "id": "mr", "course": "epi", "vaccine": "MR",
+      "applies": { "max_age_days": 1825 },
+      "doses": [
+        { "no": 1, "label": "Dose 1", "min_age_days": 270 },
+        { "no": 2, "label": "Dose 2", "min_age_days": 450, "min_interval_days": 28 }
+      ],
+      "due_window_days": 14, "escalate_after_hours": 24,
+      "source": "DGHS Bangladesh EPI schedule (catch-up limit of 5 years: confirm)", "reviewed": false
+    },
+    {
+      "id": "td_women", "course": "td", "vaccine": "TD",
+      "applies": { "sex": "F", "min_age_days": 5479, "max_age_days": 18263 },
+      "doses": [
+        { "no": 1, "label": "Dose 1", "min_age_days": 5479 },
+        { "no": 2, "label": "Dose 2", "min_interval_days": 28 },
+        { "no": 3, "label": "Dose 3", "min_interval_days": 182 },
+        { "no": 4, "label": "Dose 4", "min_interval_days": 365 },
+        { "no": 5, "label": "Dose 5", "min_interval_days": 365 }
+      ],
+      "due_window_days": 30, "escalate_after_hours": 24,
+      "source": "DGHS Bangladesh EPI: Td for women aged 15-49", "reviewed": false
+    },
+    {
+      "id": "hpv_girls", "course": "hpv", "vaccine": "HPV",
+      "applies": { "sex": "F", "min_age_days": 3653, "max_age_days": 5479 },
+      "doses": [{ "no": 1, "label": "Single dose", "min_age_days": 3653 }],
+      "due_window_days": 60, "escalate_after_hours": 24,
+      "source": "DGHS HPV campaign 2023 (single dose, girls 10-14); WHO HPV position paper 2022", "reviewed": false
+    },
+    {
+      "id": "rabies_pep", "course": "rabies_pep", "vaccine": "RABIES",
+      "applies": { "requires_course": true },
+      "doses": [
+        { "no": 1, "label": "Dose 1 · Day 0", "course_day": 0 },
+        { "no": 2, "label": "Dose 2 · Day 3", "course_day": 3 },
+        { "no": 3, "label": "Dose 3 · Day 7", "course_day": 7 },
+        { "no": 4, "label": "Dose 4 · Day 14", "course_day": 14 }
+      ],
+      "due_window_days": 0, "escalate_after_hours": 12, "max_delay_days": 28,
+      "source": "WHO rabies position paper 2018 (IM regimen); Bangladesh national rabies guideline: confirm the regimen used at Mugda", "reviewed": false
+    },
+    {
+      "id": "flu_older", "course": "influenza", "vaccine": "FLU",
+      "applies": { "min_age_days": 23741 },
+      "recurring_days": 365,
+      "doses": [{ "no": 1, "label": "Annual", "min_age_days": 23741 }],
+      "due_window_days": 30, "escalate_after_hours": 24,
+      "source": "WHO influenza position paper 2022 (older adults are a priority group); not part of the Bangladesh EPI", "reviewed": false
+    },
+    {
+      "id": "acwy_hajj", "course": "travel", "vaccine": "MEN_ACWY",
+      "applies": { "requires_course": true },
+      "doses": [{ "no": 1, "label": "Before travel", "course_day": 0 }],
+      "due_window_days": 0, "escalate_after_hours": 24,
+      "source": "Saudi MoH Hajj and Umrah health requirements (conjugate valid 5 years, polysaccharide 3 years, at least 10 days before arrival)", "reviewed": false
+    }
+  ],
+  "hajj": {
+    "vaccine": "MEN_ACWY",
+    "valid_years": { "conjugate": 5, "polysaccharide": 3 },
+    "min_days_before_arrival": 10
+  }
+}

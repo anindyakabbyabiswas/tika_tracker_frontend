@@ -1,0 +1,266 @@
+"""Synthetic demo data (SRS section 5 "Demo data"). Every name, number and date here is made up.
+
+Dates are relative to the demo clock, so the story is right on whatever day the seed runs:
+Rafi's rabies dose 3 is due tomorrow, the newborn's BCG + OPV-0 are due, and 22 Ward 7 children are overdue
+(23 once Rafi misses dose 3 in UC-3, back to 22 when the clinic confirms it in UC-5).
+
+Run:  .venv/bin/python -m seed.seed          (wipes and re-seeds the tika schema, keeps audit log and knowledge base)
+"""
+from __future__ import annotations
+
+import random
+import uuid
+from datetime import date, timedelta
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app import clock
+from app.db import SessionLocal
+from app.models import (Account, Agency, Campaign, Clinic, Consent, Course, Dose, Permission, Person, Relationship,
+                        TravelGroup, TravelMember)
+from app.rules.engine import CourseInfo, GivenDose, Subject, compute_schedule, load_rules
+from app.security import encrypt_phone, hash_identifier, phone_lookup_hash
+
+RULES_VERSION = load_rules()["version"]
+WARD = "Mugda Ward 7"
+W7, MCH = "mugda-w7", "mugda-mch"
+
+# Synthetic phone numbers. Only the "log" SMS provider is used with these.
+PHONES = {"rina": "01700000001", "karim": "01700000002", "abdul": "01700000003",
+          "clinic": "01700000100", "agency": "01700000200", "admin": "01700000300"}
+
+# Tables wiped on reseed. audit_log is append-only and kept; kb_* and assistant_log are kept too.
+WIPE = ["handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
+        "consent", "permission", "relationship", "otp", "account", "person", "agency", "clinic", "app_setting"]
+
+
+def years_ago(today: date, years: int, days: int = 0) -> date:
+    return today.replace(year=today.year - years) - timedelta(days=days)
+
+
+def person(db: Session, tika_id: str, name_en: str, name_bn: str, dob: date, sex: str, *, phone: str | None = None,
+           nid: str | None = None, brn: str | None = None, guardian: str | None = None, clinic: str | None = W7,
+           area: str | None = WARD) -> Person:
+    p = Person(id=uuid.uuid4(), tika_id=tika_id, name_en=name_en, name_bn=name_bn, dob=dob, sex=sex,
+               nid_hash=hash_identifier("nid", nid) if nid else None,
+               brn_hash=hash_identifier("brn", brn) if brn else None,
+               phone_hash=phone_lookup_hash(phone) if phone else None,
+               phone_enc=encrypt_phone(phone) if phone else None,
+               guardian_name=guardian, clinic_id=clinic, area=area, language="bn")
+    db.add(p)
+    db.flush()  # no ORM relationships are declared, so insert the person before rows that reference it
+    return p
+
+
+def dose(db: Session, p: Person, code: str, no: int, on: date, place: str, source: str = "clinic",
+         product: str | None = None) -> None:
+    db.add(Dose(person_id=p.id, vaccine_code=code, dose_no=no, date=on, place=place, source=source, product=product))
+
+
+def link(db: Session, a: Person, b: Person, a_to_b: str, b_to_a: str) -> None:
+    """One row per direction (SRS section 5)."""
+    db.add(Relationship(from_id=a.id, to_id=b.id, type=a_to_b, verified=True))
+    db.add(Relationship(from_id=b.id, to_id=a.id, type=b_to_a, verified=True))
+
+
+def grant(db: Session, owner: Person, viewer: Person, level: str, source: str, alert_role: str = "none") -> None:
+    db.add(Permission(owner_id=owner.id, viewer_id=viewer.id, level=level, source=source, alert_role=alert_role))
+
+
+def consent(db: Session, p: Person, scope: str, granted_to: str) -> None:
+    db.add(Consent(person_id=p.id, scope=scope, granted_to=granted_to))
+
+
+def account(db: Session, phone: str, role: str, name: str, person_id=None, clinic=None, agency=None) -> None:
+    db.add(Account(phone_hash=phone_lookup_hash(phone), role=role, display_name=name, person_id=person_id,
+                   clinic_id=clinic, agency_id=agency))
+
+
+def fill_history(p: Person, today: date, skip: tuple[str, int] | None = None) -> list[GivenDose]:
+    """Give every dose that is due or overdue on its due date, except `skip`, until nothing else is open.
+    Uses the rules engine itself, so seeded children are consistent with the schedule."""
+    given: list[GivenDose] = []
+    subject = Subject(p.dob, p.sex)
+    for _ in range(40):
+        s = compute_schedule(subject, given, [], today)
+        todo = [d for d in s.doses if d.status in ("due", "overdue", "missed") and (d.vaccine_code, d.dose_no) != skip]
+        if not todo:
+            break
+        for d in todo:
+            # On time when a target is skipped, so later doses keep the intended lateness.
+            jitter = 0 if skip else random.randint(0, 6)
+            given.append(GivenDose(d.vaccine_code, d.dose_no, min(d.due_date + timedelta(days=jitter), today)))
+    return given
+
+
+# 40 synthetic Ward 7 patients: (English name, Bangla name, sex)
+WARD_NAMES = [
+    ("Sadia Rahman", "সাদিয়া রহমান", "F"), ("Mahir Hossain", "মাহির হোসেন", "M"), ("Sumaiya Islam", "সুমাইয়া ইসলাম", "F"),
+    ("Nabil Ahmed", "নাবিল আহমেদ", "M"), ("Tanim Chowdhury", "তানিম চৌধুরী", "M"), ("Farhan Kabir", "ফারহান কবির", "M"),
+    ("Jannat Akter", "জান্নাত আক্তার", "F"), ("Ayaan Mia", "আয়ান মিয়া", "M"), ("Raisa Begum", "রাইসা বেগম", "F"),
+    ("Tasnim Haque", "তাসনিম হক", "F"), ("Arif Sarkar", "আরিফ সরকার", "M"), ("Mim Khatun", "মিম খাতুন", "F"),
+    ("Rayhan Uddin", "রায়হান উদ্দিন", "M"), ("Lamia Sultana", "লামিয়া সুলতানা", "F"), ("Ishan Das", "ঈশান দাস", "M"),
+    ("Nafisa Parvin", "নাফিসা পারভীন", "F"), ("Sakib Molla", "সাকিব মোল্লা", "M"), ("Anika Roy", "অনিকা রায়", "F"),
+    ("Hasib Talukder", "হাসিব তালুকদার", "M"), ("Maliha Noor", "মালিহা নূর", "F"), ("Zarif Ali", "জারিফ আলী", "M"),
+    ("Ruhi Akhter", "রুহি আখতার", "F"), ("Imran Sheikh", "ইমরান শেখ", "M"), ("Afia Jahan", "আফিয়া জাহান", "F"),
+    ("Tahsin Biswas", "তাহসিন বিশ্বাস", "M"), ("Orpa Dey", "অর্পা দে", "F"), ("Junaid Karim", "জুনায়েদ করিম", "M"),
+    ("Samira Huda", "সামিরা হুদা", "F"), ("Fahim Bhuiyan", "ফাহিম ভূঁইয়া", "M"), ("Nusaiba Mollik", "নুসাইবা মল্লিক", "F"),
+    ("Shirin Akhter", "শিরিন আখতার", "F"), ("Rokeya Begum", "রোকেয়া বেগম", "F"), ("Mizanur Rahman", "মিজানুর রহমান", "M"),
+    ("Nasima Khatun", "নাসিমা খাতুন", "F"), ("Jahanara Parvin", "জাহানারা পারভীন", "F"), ("Kamal Uddin", "কামাল উদ্দিন", "M"),
+    ("Lovely Akter", "লাভলী আক্তার", "F"), ("Rashed Mia", "রাশেদ মিয়া", "M"), ("Sumi Das", "সুমি দাস", "F"),
+    ("Abul Hossain", "আবুল হোসেন", "M"),
+]
+
+# The 22 overdue children: (vaccine, dose_no, days past the due date). Overdue starts after a 14-day window.
+OVERDUE = [("MR", 1, 30), ("PENTA", 3, 24), ("MR", 2, 19), ("PENTA", 2, 16), ("OPV", 2, 17), ("MR", 1, 22),
+           ("PCV", 3, 28), ("FIPV", 2, 20), ("PENTA", 1, 15), ("MR", 2, 40), ("OPV", 3, 18), ("PCV", 2, 21),
+           ("MR", 1, 55), ("PENTA", 3, 33), ("BCG", 1, 19), ("MR", 2, 26), ("OPV", 1, 16), ("PCV", 1, 35),
+           ("MR", 1, 17), ("PENTA", 2, 29), ("FIPV", 1, 23), ("MR", 2, 61)]
+
+
+def seed(db: Session) -> dict:
+    random.seed(21)  # same data every run
+    db.execute(text("truncate " + ", ".join(f"tika.{t}" for t in WIPE) + " cascade"))
+    today = clock.today(db)
+    rules = load_rules()
+    series_by_code = {}
+    for s in rules["series"]:
+        series_by_code.setdefault(s["vaccine"], s)
+
+    # Facilities (FR-RAB-01 nearest rabies vaccine). Coordinates are approximate and synthetic.
+    db.add_all([
+        Clinic(id=W7, name="Mugda Ward 7 Clinic", ward=WARD, lat=23.7311, lng=90.4296, services=["epi", "td", "hpv", "travel"], hours="Sat–Thu 9:00 AM–5:00 PM"),
+        Clinic(id=MCH, name="Mugda Medical College Hospital", ward=WARD, lat=23.7325, lng=90.4319, services=["rabies", "epi"], hours="Open 24 hours"),
+        Clinic(id="mugda-gen", name="Mugda General Hospital", ward="Mugda Ward 6", lat=23.7362, lng=90.4362, services=["rabies"], hours="Open until 8:00 PM"),
+        Clinic(id="shishu", name="Dhaka Shishu Hospital", ward="Sher-e-Bangla Nagar", lat=23.7738, lng=90.3713, services=["rabies", "epi"], hours="Open 24 hours"),
+    ])
+    db.add(Agency(id="baitul-safar", name="Baitul Safar Hajj & Umrah", licence="Sample licence · Dhaka"))
+    db.flush()
+
+    # ---------------- Rina's household ----------------
+    rina = person(db, "TT-2048-0312", "Rina Akter", "রিনা আক্তার", years_ago(today, 32, 40), "F",
+                  phone=PHONES["rina"], nid="19940412345678")
+    karim = person(db, "TT-1082-4951", "Karim Akter", "করিম আক্তার", years_ago(today, 38, 90), "M",
+                   phone=PHONES["karim"], nid="19880398765432", area="Dubai (abroad)")
+    abdul = person(db, "TT-7701-6204", "Abdul Karim", "আবদুল করিম", years_ago(today, 67, 200), "M",
+                   phone=PHONES["abdul"], nid="19590154321987")
+    rafi = person(db, "TT-2017-0834", "Rafi Akter", "রাফি আক্তার", years_ago(today, 9, 120), "M",
+                  phone=PHONES["rina"], brn="20172694511023456", guardian="Rina Akter")
+    nusrat = person(db, "TT-2012-7716", "Nusrat Akter", "নুসরাত আক্তার", years_ago(today, 14, 60), "F",
+                    phone=PHONES["rina"], brn="20122694511077160", guardian="Rina Akter")
+    baby = person(db, "TT-2026-1201", "Baby Akter", "শিশু আক্তার", today - timedelta(days=6), "F",
+                  phone=PHONES["rina"], guardian="Rina Akter")
+    db.flush()
+
+    for i, d in enumerate([years_ago(today, 16), years_ago(today, 16, -30), years_ago(today, 15, 120),
+                           years_ago(today, 14, 120), years_ago(today, 13, 100)]):
+        dose(db, rina, "TD", i + 1, d, "Mugda Ward 7 Clinic")
+    dose(db, karim, "TD", 2, years_ago(today, 1, 200), "Mugda Ward 7 Clinic")  # history: no Td rule for men
+    dose(db, abdul, "FLU", 1, today - timedelta(days=360), "Mugda Ward 7 Clinic")
+    dose(db, abdul, "MEN_ACWY", 1, today - timedelta(days=28), "Mugda Ward 7 Clinic", product="conjugate")
+    pep_start = today - timedelta(days=6)
+    db.add(Course(person_id=rafi.id, type="rabies_pep", start_date=pep_start, rules_version=RULES_VERSION, facility_id=MCH))
+    dose(db, rafi, "RABIES", 1, pep_start, "Mugda Medical College Hospital")
+    dose(db, rafi, "RABIES", 2, pep_start + timedelta(days=3), "Mugda Medical College Hospital")
+    dose(db, nusrat, "HPV", 1, today - timedelta(days=109), "Mugda Ward 7 Clinic")
+
+    link(db, rina, karim, "spouse", "spouse")
+    for child in (rafi, nusrat, baby):
+        link(db, rina, child, "parent", "child")
+        link(db, karim, child, "parent", "child")
+    link(db, abdul, karim, "parent", "child")
+    link(db, rina, abdul, "caregiver", "cared_for")
+
+    # Minors: parents manage automatically until 18 (FR-FAM-02). Rina gets the first reminder, Karim the escalation.
+    for child in (rafi, nusrat, baby):
+        grant(db, child, rina, "manage", "auto", "first")
+        grant(db, child, karim, "manage", "auto", "escalation")
+    # Adults share only by invite + consent (FR-FAM-03).
+    grant(db, abdul, rina, "manage", "invite", "first")       # Rina is Abdul's caregiver
+    grant(db, abdul, karim, "view", "invite", "escalation")
+    grant(db, rina, karim, "view", "invite", "escalation")
+    grant(db, karim, rina, "view", "invite", "none")
+    for p in (rina, karim, abdul):
+        consent(db, p, "family_share", "linked_family")
+    consent(db, abdul, "manage", f"person:{rina.tika_id}")
+    consent(db, abdul, "agency_status", "agency:baitul-safar")
+
+    account(db, PHONES["rina"], "family", "Rina Akter", person_id=rina.id)
+    account(db, PHONES["karim"], "family", "Karim Akter", person_id=karim.id)
+    account(db, PHONES["clinic"], "clinic", "Mugda Ward 7 care team", clinic=W7)
+    account(db, PHONES["agency"], "agency", "Baitul Safar staff", agency="baitul-safar")
+    account(db, PHONES["admin"], "admin", "Tika admin")
+
+    # ---------------- 40 Ward 7 patients ----------------
+    overdue_count = 0
+    for i, (name_en, name_bn, sex) in enumerate(WARD_NAMES):
+        phone = f"0171000{i:04d}"
+        tika_id = f"TT-{3000 + i:04d}-{(7919 * (i + 3)) % 10000:04d}"
+        if i < len(OVERDUE):
+            code, no, late = OVERDUE[i]
+            d = next(x for x in series_by_code[code]["doses"] if x["no"] == no)
+            dob = today - timedelta(days=d.get("min_age_days", 0) + late)
+            p = person(db, tika_id, name_en, name_bn, dob, sex, phone=phone, guardian="Guardian (synthetic)")
+            history = fill_history(p, today, skip=(code, no))
+            overdue_count += 1
+        else:
+            kind = i % 4
+            if kind == 0:   # child up to date
+                dob = today - timedelta(days=random.randint(60, 700))
+            elif kind == 1:  # woman 15-49 on her Td course
+                dob = years_ago(today, random.randint(18, 40), random.randint(0, 300)); sex = "F"
+            elif kind == 2:  # older adult with flu
+                dob = years_ago(today, random.randint(66, 80), random.randint(0, 300))
+            else:            # school-age child, nothing open
+                dob = years_ago(today, random.randint(6, 9), random.randint(0, 300))
+            p = person(db, tika_id, name_en, name_bn, dob, sex, phone=phone,
+                       guardian="Guardian (synthetic)" if kind in (0, 3) else None)
+            history = fill_history(p, today)
+        for g in history:
+            dose(db, p, g.vaccine_code, g.dose_no, g.date, "Mugda Ward 7 Clinic")
+        consent(db, p, "clinic_share", f"clinic:{W7}")
+
+    # ---------------- Pilgrimage agency (same travellers as the Round 1 portal) ----------------
+    groups = [TravelGroup(id="hajj-a", agency_id="baitul-safar", label="Hajj 2027 · Group A", departs=date(2027, 5, 10), size=45),
+              TravelGroup(id="umrah-feb", agency_id="baitul-safar", label="Umrah · February", departs=date(2027, 2, 8), size=28)]
+    db.add_all(groups)
+    db.flush()
+    db.add(TravelMember(group_id="hajj-a", person_id=abdul.id))
+    travellers = [
+        # group, name_en, name_bn, age, tika_id, (acwy date, product) | None, flu date | None, consented
+        ("hajj-a", "Rahima Khatun", "রহিমা খাতুন", 61, "TT-6512-1180", (date(2023, 2, 14), "polysaccharide"), None, True),
+        ("hajj-a", "Golam Mostafa", "গোলাম মোস্তফা", 58, "TT-6803-2291", (date(2024, 6, 2), "conjugate"), date(2026, 10, 30), True),
+        ("hajj-a", "Hasina Begum", "হাসিনা বেগম", 55, "TT-7104-0057", None, None, True),
+        ("hajj-a", "Anwar Hossain", "আনোয়ার হোসেন", 49, "TT-7709-3318", (date(2022, 1, 10), "conjugate"), None, True),
+        ("hajj-a", "Fatema Zohra", "ফাতেমা জোহরা", 44, "TT-8202-4410", (date(2026, 9, 15), "conjugate"), None, True),
+        ("hajj-a", "Nurul Islam", "নুরুল ইসলাম", 72, "TT-5408-7765", None, None, True),
+        ("hajj-a", "Selina Parvin", "সেলিনা পারভীন", 52, "TT-7406-5521", (date(2026, 8, 1), "conjugate"), None, False),
+        ("umrah-feb", "Shahidul Alam", "শহিদুল আলম", 52, "TT-7406-1123", (date(2026, 12, 1), "conjugate"), None, True),
+        ("umrah-feb", "Morium Nesa", "মরিয়ম নেসা", 47, "TT-7911-2208", (date(2025, 12, 20), "conjugate"), date(2026, 11, 2), True),
+        ("umrah-feb", "Tariqul Islam", "তরিকুল ইসলাম", 39, "TT-8705-9931", None, None, True),
+    ]
+    for gid, en, bn, age, tid, acwy, flu, ok in travellers:
+        t = person(db, tid, en, bn, years_ago(today, age, 50), "F" if en.split()[0] in ("Rahima", "Hasina", "Fatema", "Selina", "Morium") else "M",
+                   clinic=None, area="Dhaka")
+        db.flush()
+        db.add(TravelMember(group_id=gid, person_id=t.id))
+        if acwy:
+            dose(db, t, "MEN_ACWY", 1, acwy[0], "Dhaka travel clinic", product=acwy[1])
+        if flu:
+            dose(db, t, "FLU", 1, flu, "Dhaka travel clinic")
+        if ok:  # status-only sharing with the agency, withdrawable (NFR-PRV-01)
+            consent(db, t, "agency_status", "agency:baitul-safar")
+
+    # ---------------- Campaign (FR-NEW-02) ----------------
+    db.add(Campaign(vaccine_code="OPV", title_en="Polio drops campaign", title_bn="পোলিও টিকা ক্যাম্পেইন",
+                    age_min_days=0, age_max_days=1825, area=WARD,
+                    start_date=today + timedelta(days=3), end_date=today + timedelta(days=5)))
+    db.commit()
+    return {"today": today.isoformat(), "household": 6, "ward_patients": len(WARD_NAMES),
+            "overdue_children": overdue_count, "travellers": len(travellers) + 1}
+
+
+if __name__ == "__main__":
+    with SessionLocal() as session:
+        print(seed(session))

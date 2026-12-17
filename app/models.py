@@ -1,0 +1,265 @@
+"""ORM models. They mirror supabase/migrations/*.sql, which is the source of truth for the schema."""
+import uuid
+from datetime import date, datetime
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import ARRAY, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Integer, MetaData, Text, func
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(schema="tika")
+
+
+def _uuid_pk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _fk_person(nullable: bool = False) -> Mapped:
+    return mapped_column(UUID(as_uuid=True), ForeignKey("tika.person.id", ondelete="CASCADE"), nullable=nullable)
+
+
+class Clinic(Base):
+    __tablename__ = "clinic"
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    ward: Mapped[str] = mapped_column(Text)
+    lat: Mapped[float | None] = mapped_column(Float)
+    lng: Mapped[float | None] = mapped_column(Float)
+    services: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    phone: Mapped[str | None] = mapped_column(Text)
+    hours: Mapped[str | None] = mapped_column(Text)
+
+
+class Agency(Base):
+    __tablename__ = "agency"
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    licence: Mapped[str | None] = mapped_column(Text)
+
+
+class Person(Base):
+    __tablename__ = "person"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tika_id: Mapped[str] = mapped_column(Text, unique=True)
+    name_bn: Mapped[str] = mapped_column(Text)
+    name_en: Mapped[str] = mapped_column(Text)
+    dob: Mapped[date] = mapped_column(Date)
+    sex: Mapped[str] = mapped_column(Text)
+    nid_hash: Mapped[str | None] = mapped_column(Text)
+    brn_hash: Mapped[str | None] = mapped_column(Text)
+    phone_hash: Mapped[str | None] = mapped_column(Text)
+    phone_enc: Mapped[str | None] = mapped_column(Text)
+    guardian_name: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(Text, default="bn")
+    pregnant: Mapped[bool] = mapped_column(Boolean, default=False)
+    area: Mapped[str | None] = mapped_column(Text)
+    clinic_id: Mapped[str | None] = mapped_column(Text, ForeignKey("tika.clinic.id"))
+    status: Mapped[str] = mapped_column(Text, default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Account(Base):
+    __tablename__ = "account"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    phone_hash: Mapped[str] = mapped_column(Text, unique=True)
+    role: Mapped[str] = mapped_column(Text)
+    person_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.person.id"))
+    clinic_id: Mapped[str | None] = mapped_column(Text, ForeignKey("tika.clinic.id"))
+    agency_id: Mapped[str | None] = mapped_column(Text, ForeignKey("tika.agency.id"))
+    display_name: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Otp(Base):
+    __tablename__ = "otp"
+    phone_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    code_hash: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Relationship(Base):
+    __tablename__ = "relationship"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    from_id: Mapped[uuid.UUID] = _fk_person()
+    to_id: Mapped[uuid.UUID] = _fk_person()
+    type: Mapped[str] = mapped_column(Text)
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Permission(Base):
+    __tablename__ = "permission"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    owner_id: Mapped[uuid.UUID] = _fk_person()
+    viewer_id: Mapped[uuid.UUID] = _fk_person()
+    level: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="active")
+    alert_role: Mapped[str] = mapped_column(Text, default="none")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Consent(Base):
+    __tablename__ = "consent"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = _fk_person()
+    scope: Mapped[str] = mapped_column(Text)
+    granted_to: Mapped[str] = mapped_column(Text)
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Course(Base):
+    __tablename__ = "course"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = _fk_person()
+    type: Mapped[str] = mapped_column(Text)
+    start_date: Mapped[date] = mapped_column(Date)
+    rules_version: Mapped[str] = mapped_column(Text)
+    facility_id: Mapped[str | None] = mapped_column(Text, ForeignKey("tika.clinic.id"))
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Dose(Base):
+    __tablename__ = "dose"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = _fk_person()
+    vaccine_code: Mapped[str] = mapped_column(Text)
+    dose_no: Mapped[int] = mapped_column(Integer)
+    date: Mapped[date] = mapped_column(Date)
+    place: Mapped[str | None] = mapped_column(Text)
+    batch: Mapped[str | None] = mapped_column(Text)
+    product: Mapped[str | None] = mapped_column(Text)  # e.g. conjugate / polysaccharide for ACWY
+    source: Mapped[str] = mapped_column(Text)
+    confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Reminder(Base):
+    __tablename__ = "reminder"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = _fk_person()
+    recipient_id: Mapped[uuid.UUID] = _fk_person()
+    channel: Mapped[str] = mapped_column(Text, default="sms")
+    kind: Mapped[str] = mapped_column(Text)
+    vaccine_code: Mapped[str | None] = mapped_column(Text)
+    dose_no: Mapped[int | None] = mapped_column(Integer)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    send_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text, default="queued")
+    attempt: Mapped[int] = mapped_column(Integer, default=0)
+    body_bn: Mapped[str] = mapped_column(Text)
+    body_en: Mapped[str] = mapped_column(Text)
+    provider_ref: Mapped[str | None] = mapped_column(Text)
+    dedupe_key: Mapped[str] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Campaign(Base):
+    __tablename__ = "campaign"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    vaccine_code: Mapped[str] = mapped_column(Text)
+    title_bn: Mapped[str] = mapped_column(Text)
+    title_en: Mapped[str] = mapped_column(Text)
+    age_min_days: Mapped[int] = mapped_column(Integer)
+    age_max_days: Mapped[int] = mapped_column(Integer)
+    sex: Mapped[str | None] = mapped_column(Text)
+    area: Mapped[str] = mapped_column(Text)
+    start_date: Mapped[date] = mapped_column(Date)
+    end_date: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class CampaignFlag(Base):
+    __tablename__ = "campaign_flag"
+    campaign_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.campaign.id", ondelete="CASCADE"), primary_key=True)
+    person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.person.id", ondelete="CASCADE"), primary_key=True)
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TravelGroup(Base):
+    __tablename__ = "travel_group"
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    agency_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.agency.id"))
+    label: Mapped[str] = mapped_column(Text)
+    departs: Mapped[date] = mapped_column(Date)
+    size: Mapped[int] = mapped_column(Integer)
+
+
+class TravelMember(Base):
+    __tablename__ = "travel_member"
+    group_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.travel_group.id", ondelete="CASCADE"), primary_key=True)
+    person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.person.id", ondelete="CASCADE"), primary_key=True)
+
+
+class KbDocument(Base):
+    __tablename__ = "kb_document"
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    title: Mapped[str] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    publisher: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(Text)
+    version_date: Mapped[date | None] = mapped_column(Date)
+    reviewer: Mapped[str | None] = mapped_column(Text)
+    checksum: Mapped[str] = mapped_column(Text)
+
+
+class KbChunk(Base):
+    __tablename__ = "kb_chunk"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    document_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.kb_document.id"))
+    heading: Mapped[str | None] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    embedding = mapped_column(Vector(1536), nullable=True)
+    # tsv is a generated column; keyword search queries it with SQL in app/rag/retrieve.py.
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AssistantLog(Base):
+    __tablename__ = "assistant_log"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    question: Mapped[str] = mapped_column(Text)
+    language: Mapped[str] = mapped_column(Text)
+    chunk_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    answer: Mapped[str] = mapped_column(Text)
+    route: Mapped[str] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    flagged: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Handoff(Base):
+    __tablename__ = "handoff"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    question_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.assistant_log.id"))
+    person_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.person.id"))
+    clinic_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.clinic.id"))
+    question: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="open")
+    answer: Mapped[str | None] = mapped_column(Text)
+    answered_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    actor: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    target: Mapped[str | None] = mapped_column(Text)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    ip: Mapped[str | None] = mapped_column(Text)
+
+
+class AppSetting(Base):
+    __tablename__ = "app_setting"
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
