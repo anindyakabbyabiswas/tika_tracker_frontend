@@ -42,7 +42,7 @@ python3.12 -m venv .venv
 
 Ask the team lead for the `.env` file and pass it **through a password manager or in person, never through git, chat or email**. Put it at `tika_tracker_backend/.env`, then run `chmod 600 .env`.
 
-> **Use the same four keys as everyone else.** `ID_HASH_SALT`, `PHONE_HMAC_KEY`, `PHONE_FERNET_KEY` and `JWT_SECRET` protect data that is already in the shared cloud database. NIDs are hashed with the salt, and phone numbers are encrypted with the Fernet key. With different keys, sign-in fails, phone numbers cannot be decrypted, and duplicate checks miss existing people. Run `scripts/gen_keys.py` only when setting up a **new, empty** database.
+> **Use the same four keys as everyone else.** `ID_HASH_SALT`, `PHONE_HMAC_KEY`, `PHONE_FERNET_KEY` and `JWT_SECRET` protect data that is already in the shared cloud database. NIDs are hashed with the salt, and phone numbers are encrypted with the Fernet key. With different keys, sign-in fails, phone numbers cannot be decrypted, and duplicate checks miss existing people. Run `.venv/bin/python -m scripts.gen_keys` only when setting up a **new, empty** database.
 
 What each value is (`.env.example` lists them all):
 
@@ -59,7 +59,7 @@ What each value is (`.env.example` lists them all):
 Check that it connects:
 
 ```bash
-.venv/bin/python scripts/check_seed.py   # prints the demo household and the ward counts
+.venv/bin/python -m scripts.check_seed   # prints the demo household and the ward counts
 ```
 
 ### Supabase CLI (only to change the schema)
