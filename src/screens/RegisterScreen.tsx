@@ -35,7 +35,7 @@ export function RegisterScreen() {
   const body = (confirmNew: boolean): RegisterIn => ({
     name_en: form.nameEn, name_bn: form.nameBn, dob: form.dob, sex: form.sex,
     id_type: kind === 'none' ? 'none' : kind === 'child' ? 'brn' : 'nid', id_number: kind === 'none' ? null : form.idNumber,
-    relation: rel, phone: isSelf ? form.phone : null, consent_family_share: shareFamily, consent_clinic_share: shareClinic,
+    relation: rel, phone: isSelf || (rel !== 'child' && form.phone) ? form.phone : null, consent_family_share: shareFamily, consent_clinic_share: shareClinic,
     their_consent: theyAgreed, confirm_new: confirmNew,
   })
 
@@ -60,7 +60,7 @@ export function RegisterScreen() {
       if (out.status === 'possible_duplicate') { setMatches(out.candidates); return }
       setMatches(null)
       reload()
-      notify(t(r.created, { id: out.person!.tika_id }, lang))
+      notify(t(out.status === 'claimed' ? r.claimed : r.created, { id: out.person!.tika_id }, lang))
       go('family')
     } catch (e) { fail(e) } finally { setBusy(false) }
   }
@@ -108,6 +108,10 @@ export function RegisterScreen() {
         <div className="input-prefix"><span>+880</span><input id="phone" inputMode="tel" placeholder="1XXX-XXXXXX" value={form.phone} onChange={e => { set('phone')(e); setPhoneOk(false) }}/></div>
         {phoneOk ? <div className="privacy-note"><CheckCircle2 size={15}/> {r.verified}</div>
           : <div className="otp-line"><div style={{ flex: 1 }}><label className="field-label" htmlFor="otp">{r.otp}</label><input id="otp" className="input otp-input" inputMode="numeric" maxLength={6} placeholder={r.otpPh} value={form.otp} onChange={set('otp')}/></div><button type="button" className="text-button" onClick={getCode}>{r.getCode}</button><button type="button" className="btn soft" disabled={form.otp.length !== 6} onClick={verify}>{r.verify}</button></div>}</>}
+
+      {!isSelf && rel !== 'child' && <><label className="field-label" htmlFor="their-phone">{r.theirPhone}</label>
+        <div className="input-prefix"><span>+880</span><input id="their-phone" inputMode="tel" placeholder="1XXX-XXXXXX" value={form.phone} onChange={set('phone')}/></div>
+        <small className="muted-copy">{r.theirPhoneHint}</small></>}
 
       <div className="consent-box"><b>{r.consentTitle}</b>
         <label><input type="checkbox" checked={shareFamily} onChange={e => setShareFamily(e.target.checked)}/> {r.shareFamily}</label>
