@@ -21,7 +21,7 @@ from app.audit import audit
 from app.deps import Actor
 from app.models import Account, Consent, Permission, Person, Relationship
 from app.schemas.registration import RegisterIn
-from app.security import encrypt_phone, hash_identifier, phone_lookup_hash
+from app.security import encrypt_phone, hash_identifier, normalise_phone, phone_lookup_hash
 from app.services.duplicate import Candidate, Probe, find_candidates
 from app.services.permissions import ADULT_AGE, age_years, permission_valid, visible_owner_ids
 
@@ -85,9 +85,27 @@ def candidates_for(db: Session, body: RegisterIn, me: Person | None, id_hash: st
     return find_candidates(db, Probe([body.name_en, body.name_bn], body.dob, parent_names, id_hash))
 
 
-def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None, list[Candidate], set[uuid.UUID]]:
-    """Returns (created person, candidates, ids already in my family). Creates nothing when the check flags a match
-    and the user has not answered "create a new record"; never creates a second record for the same NID/BRN."""
+def claimable(db: Session, acc: Account, body: RegisterIn, found: list[Candidate]) -> Person | None:
+    """An adult whose record a relative created takes it over (no copy, no merge) when all of these hold:
+    they sign up for themselves, their NID matches the record, the record carries the phone they just verified
+    by OTP, the date of birth matches, and no account owns the record yet."""
+    if body.relation != "self" or body.id_type != "nid":
+        return None
+    ids = [c.person for c in found if c.reason == "id"]
+    if len(ids) != 1:
+        return None
+    p = ids[0]
+    if p.phone_hash != acc.phone_hash or p.dob != body.dob or p.status != "active":
+        return None
+    if db.scalar(select(Account.id).where(Account.person_id == p.id)) is not None:
+        return None
+    return p
+
+
+def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None, list[Candidate], set[uuid.UUID], bool]:
+    """Returns (person, candidates, ids already in my family, claimed). Creates nothing when the check flags a match
+    and the user has not answered "create a new record"; never creates a second record for the same NID/BRN.
+    `claimed` is True when an existing record was handed to its owner instead (see `claimable`)."""
     acc = actor.account
     today = clock.today(db)
     age = age_years(body.dob, today)
@@ -105,17 +123,29 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
             raise HTTPException(422, "An adult must agree before you manage their record")
         if body.relation != "child" and age < ADULT_AGE:
             raise HTTPException(422, "Add a person under 18 as a child")
+        if body.phone and body.relation == "child":
+            raise HTTPException(422, "A child's record uses the parent's phone")
+    if body.phone:
+        try:
+            normalise_phone(body.phone)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
 
     _rate_limit(acc.id)
     id_hash = hash_identifier(body.id_type, body.id_number) if body.id_type != "none" else None
     found = candidates_for(db, body, me, id_hash)
     mine = {pid for pid, _ in visible_owner_ids(db, me.id)} if me else set()
+    if (owned := claimable(db, acc, body, found)) is not None:
+        acc.person_id, acc.display_name = owned.id, owned.name_en
+        audit(db, actor.label, "person.claim", owned.tika_id, actor.ip)
+        commit_or_409(db)
+        return owned, [], set(), True
     if found and (not body.confirm_new or any(c.reason == "id" for c in found)):
         # Log which records this check pointed at, even when the response shows nothing identifying.
         for c in found:
             audit(db, actor.label, "person.duplicate_match", c.person.tika_id, actor.ip)
         db.commit()
-        return None, found, mine
+        return None, found, mine, False
 
     p = Person(id=uuid.uuid4(), tika_id=new_tika_id(db), name_en=body.name_en, name_bn=body.name_bn, dob=body.dob,
                sex=body.sex, nid_hash=id_hash if body.id_type == "nid" else None,
@@ -126,6 +156,9 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
         p.phone_hash, p.phone_enc = acc.phone_hash, encrypt_phone(body.phone)
         p.clinic_id = "mugda-w7"  # demo: everyone registers at the one demo clinic
         p.area = "Mugda Ward 7"
+    elif body.phone:
+        # The adult's own mobile: with their NID it lets them take over this record later (`claimable`).
+        p.phone_hash, p.phone_enc = phone_lookup_hash(body.phone), encrypt_phone(body.phone)
     db.add(p)
     db.flush()
 
@@ -148,7 +181,7 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
         grant_consent(db, p, scope, to)
     audit(db, actor.label, "person.create", p.tika_id, actor.ip)
     commit_or_409(db)
-    return p, [], mine
+    return p, [], mine, False
 
 
 # ---------- links and invites ----------

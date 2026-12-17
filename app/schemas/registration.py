@@ -22,7 +22,9 @@ class RegisterIn(RequestModel):
     id_type: IdType
     id_number: str | None = Field(default=None, max_length=40, description="NID (10/13/17 digits) or BRN (17 digits)")
     relation: NewRelation
-    phone: str | None = Field(default=None, max_length=20, description="Only for relation=self: the verified phone")
+    phone: str | None = Field(default=None, max_length=20,
+                              description="relation=self: the phone just verified by OTP. Another adult: their own "
+                                          "mobile (optional), so they can later take over the record with it and their NID")
     consent_family_share: bool = Field(description="Share this record with linked family members")
     consent_clinic_share: bool = Field(default=True, description="Let the registering clinic see this record")
     their_consent: bool = Field(default=False, description="For another adult: they agreed, in person, to be managed by you")
@@ -64,7 +66,7 @@ class DuplicateCandidateOut(ApiModel):
 
 
 class RegisterOut(ApiModel):
-    status: Literal["created", "possible_duplicate"]
+    status: Literal["created", "claimed", "possible_duplicate"]
     person: PersonOut | None = None
     candidates: list[DuplicateCandidateOut] = []
 

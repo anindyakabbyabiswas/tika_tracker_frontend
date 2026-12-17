@@ -35,10 +35,10 @@ def create_person(body: RegisterIn, actor: Actor = Depends(require_role("family"
     """Runs the duplicate check first. If it finds a possible match, nothing is created and the candidates come back
     ("Is this the same person?"). Send `confirm_new: true` to create anyway; an NID/BRN that is already registered
     can never be registered twice."""
-    person, found, mine = register(db, actor, body)
+    person, found, mine, claimed = register(db, actor, body)
     if person is None:
         return RegisterOut(status="possible_duplicate", candidates=[_candidate(c, c.person.id in mine) for c in found])
     years, days = age_parts(person.dob, clock.today(db))
-    return RegisterOut(status="created", person=PersonOut(
+    return RegisterOut(status="claimed" if claimed else "created", person=PersonOut(
         tika_id=person.tika_id, name_en=person.name_en, name_bn=person.name_bn, dob=person.dob, age_years=years,
         age_days=days, sex=person.sex, area=person.area))

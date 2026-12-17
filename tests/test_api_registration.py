@@ -250,3 +250,52 @@ def test_link_edges_written_only_on_accept_and_adult_answers_for_self(client, fr
         assert edges() == []
         perm = s.scalar(select(Permission).where(Permission.owner_id == rafi.id, Permission.viewer_id == imran.id))
         assert perm.status == "revoked"
+
+
+def _relative_registers_adult(client, phone: str | None):
+    body = dict(name_en="Jamila Begum", name_bn="জামিলা বেগম", dob="1960-02-02", sex="F", id_type="nid",
+                id_number="1960269451234", relation="cared_for", their_consent=True, consent_family_share=True,
+                phone=phone)
+    return client.post("/persons", json=body, headers=auth(PHONES["rina"])).json()["person"]["tika_id"]
+
+
+def _self_signup(client, h, phone, **kw):
+    body = dict(name_en="Jamila Begum", name_bn="জামিলা বেগম", dob="1960-02-02", sex="F", id_type="nid",
+                id_number="1960269451234", relation="self", phone=phone, consent_family_share=True)
+    body.update(kw)
+    return client.post("/persons", json=body, headers=h).json()
+
+
+def test_adult_claims_record_with_same_nid_and_phone(client, fresh_seed):
+    tid = _relative_registers_adult(client, "01799999010")
+    h = new_account(client, "01799999010")
+    r = _self_signup(client, h, "01799999010")
+    assert r["status"] == "claimed" and r["person"]["tika_id"] == tid
+    assert client.get("/me", headers=h).json()["tika_id"] == tid
+    # She now sees and controls Rina's access to her record (FR-FAM-03), and Rina keeps it until withdrawn.
+    consents = client.get(f"/persons/{tid}/consents", headers=h).json()
+    assert any(c["scope"] == "manage" and c["granted_to"] == f"person:{RINA}" for c in consents)
+    assert client.get(f"/persons/{tid}", headers=auth(PHONES["rina"])).status_code == 200
+    with db() as s:
+        assert s.scalar(select(AuditLog).where(AuditLog.action == "person.claim", AuditLog.target == tid))
+
+
+def test_claim_needs_matching_phone_and_dob_and_happens_once(client, fresh_seed):
+    _relative_registers_adult(client, "01799999011")
+    other = new_account(client, "01799999012")   # knows the NID but not her phone
+    r = _self_signup(client, other, "01799999012")
+    assert r["status"] == "possible_duplicate" and r["candidates"][0]["tika_id"] is None
+    h = new_account(client, "01799999011")
+    assert _self_signup(client, h, "01799999011", dob="1960-02-03")["status"] == "possible_duplicate"
+    assert _self_signup(client, h, "01799999011")["status"] == "claimed"
+
+
+def test_record_without_phone_cannot_be_claimed(client, fresh_seed):
+    _relative_registers_adult(client, None)
+    h = new_account(client, "01799999013")
+    assert _self_signup(client, h, "01799999013")["status"] == "possible_duplicate"
+
+
+def test_child_record_takes_no_phone(client, fresh_seed):
+    r = client.post("/persons", json=child(phone="01799999014"), headers=auth(PHONES["rina"]))
+    assert r.status_code == 422
