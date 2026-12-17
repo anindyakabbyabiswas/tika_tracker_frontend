@@ -91,7 +91,7 @@
 :root[data-theme="dark"] .summary-icon{background:hsl(210,50%,19.0%);color:hsl(212,77%,62.3%)}
 :root[data-theme="dark"] .dots{color:hsl(207,15%,70.5%)}
 :root[data-theme="dark"] .summary-count>span{color:hsl(208,16%,64.4%)}
-:root[data-theme="dark"] .progress-ring{background:conic-gradient(hsl(156,69%,34.0%) 0 67%,hsl(145,25%,20.2%) 67%)}
+:root[data-theme="dark"] .progress-ring{background:conic-gradient(hsl(156,69%,34.0%) 0 var(--pct,67%),hsl(145,25%,20.2%) var(--pct,67%))}
 :root[data-theme="dark"] .progress-ring div{background:hsl(214,30%,14.5%)}
 :root[data-theme="dark"] .progress-line{background:hsl(203,25%,19.5%)}
 :root[data-theme="dark"] .progress-line i{background:hsl(156,69%,34.0%)}

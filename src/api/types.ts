@@ -1,0 +1,32 @@
+/** Mirrors the backend's Pydantic schemas (tika_tracker_backend/app/schemas). */
+export type DoseStatus = 'given' | 'upcoming' | 'due_soon' | 'due' | 'overdue' | 'missed'
+export type PersonStatus = 'up_to_date' | 'due_soon' | 'due' | 'overdue'
+export type DoseSource = 'clinic' | 'scan' | 'self_report'
+export type AccessLevel = 'self' | 'manage' | 'view' | 'clinic'
+export type Role = 'family' | 'clinic' | 'agency' | 'admin'
+export type Relation = 'self' | 'husband' | 'wife' | 'spouse' | 'son' | 'daughter' | 'child' | 'father' | 'mother' | 'parent'
+  | 'father_in_law' | 'mother_in_law' | 'parent_in_law' | 'brother' | 'sister' | 'sibling' | 'cared_for' | 'caregiver' | 'linked'
+
+export type LocalisedName = { en: string; bn: string }
+export type GivenDose = { date: string; place: string | null; source: DoseSource; product: string | null }
+export type ScheduleItem = {
+  vaccine_code: string; vaccine: LocalisedName; dose_no: number; label: string; due_date: string | null
+  status: DoseStatus; days_overdue: number; given: GivenDose | null
+}
+export type NextDose = { vaccine_code: string; vaccine: LocalisedName; dose_no: number; label: string; due_date: string; status: DoseStatus }
+
+export type PersonOut = {
+  tika_id: string; name_en: string; name_bn: string; dob: string; age_years: number; age_days: number
+  sex: 'F' | 'M' | 'X'; area: string | null
+}
+export type AlertRecipient = { tika_id: string | null; name_en: string | null; name_bn: string | null; role: 'first' | 'escalation' }
+export type ProfileOut = PersonOut & {
+  status: PersonStatus; next: NextDose | null; doses: ScheduleItem[]; alert_recipients: AlertRecipient[]; access: AccessLevel; today: string
+}
+export type FamilyMember = PersonOut & {
+  relation: Relation; is_caregiver_of_me: boolean; i_am_caregiver: boolean; access: AccessLevel
+  generation: number; parents: string[]; spouse: string | null; status: PersonStatus; next: NextDose | null
+}
+export type FamilyOut = { today: string; me: string; members: FamilyMember[]; up_to_date: number; total: number }
+export type MeOut = { role: Role; display_name: string; tika_id: string | null; name_en: string | null; name_bn: string | null; clinic_id: string | null; agency_id: string | null }
+export type TokenOut = { token: string; role: Role; new_account: boolean; tika_id: string | null; clinic_id: string | null; agency_id: string | null }

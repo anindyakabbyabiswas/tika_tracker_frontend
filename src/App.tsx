@@ -2,6 +2,7 @@ import { Building2, CheckCircle2, Plane, Stethoscope } from 'lucide-react'
 import { BottomNav, Header } from './components/Shell'
 import { AgencyPortal, EmployerPortal } from './screens/Partners'
 import { AppProvider, useApp } from './app/AppContext'
+import { FamilyProvider } from './app/FamilyData'
 import { Modals } from './app/Modals'
 import { ALERT_COUNT } from './app/ui'
 import { LandingScreen } from './screens/LandingScreen'
@@ -21,7 +22,7 @@ import { AccountScreen } from './screens/AccountScreen'
 const familyScreens = ['home', 'family', 'profile-person', 'rabies', 'scan', 'reminders', 'adult', 'alerts', 'profile', 'digital']
 
 export default function App() {
-  return <AppProvider><Shell/></AppProvider>
+  return <AppProvider><FamilyProvider><Shell/></FamilyProvider></AppProvider>
 }
 
 function Shell() {

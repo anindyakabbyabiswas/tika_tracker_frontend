@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { HeartPulse } from 'lucide-react'
 import type { Person } from '../data/mock'
 
-const statusClass: Record<Person['status'], string> = { 'up-to-date': 'good', 'due-soon': 'soon', 'due-today': 'today', overdue: 'late' }
+import { statusClass } from '../app/ui'
+import { useApp } from '../app/AppContext'
 const initials = (name: string) => name.split(' ').map(x => x[0]).slice(0, 2).join('')
 const shortRelation = (r: string) => r.split(' · ')[0]
 
@@ -12,6 +13,7 @@ const shortRelation = (r: string) => r.split(' · ')[0]
  * household shape (spouses, single parents, any number of children).
  */
 export function FamilyTree({ people, onOpen, caregiverId }: { people: Person[]; onOpen: (p: Person) => void; caregiverId?: string }) {
+  const { d: dict } = useApp()
   const wrap = useRef<HTMLDivElement>(null)
   const [d, setD] = useState('')
   const gens = [...new Set(people.map(p => p.gen))].sort((a, b) => a - b)
@@ -70,9 +72,9 @@ export function FamilyTree({ people, onOpen, caregiverId }: { people: Person[]; 
     <svg className="ftree-lines" aria-hidden="true"><path d={d}/></svg>
     {gens.map(g => <div className="ftree-row" key={g}>
       {row(g).map(p => <button key={p.id} className="ftree-node" data-node={p.id} onClick={() => onOpen(p)} aria-label={`${p.name}, ${p.relation}. ${p.next}. Open record`}>
-        <span className={`tree-avatar ${statusClass[p.status]}`} data-avatar={p.id}>{initials(p.name)}<i/>{p.id === caregiverId && <em className="caregiver-badge" title="Main caregiver"><HeartPulse size={10}/></em>}</span>
-        <b>{p.name.split(' ')[0]}{p.id === caregiverId ? ' (you)' : ''}</b>
-        <span className="ftree-rel">{p.id === caregiverId ? 'Main caregiver' : shortRelation(p.relation)}</span>
+        <span className={`tree-avatar ${statusClass[p.status]}`} data-avatar={p.id}>{initials(p.name)}<i/>{p.id === caregiverId && <em className="caregiver-badge" title={dict.mainCaregiver}><HeartPulse size={10}/></em>}</span>
+        <b>{p.name.split(' ')[0]}{p.id === caregiverId ? ` ${dict.you}` : ''}</b>
+        <span className="ftree-rel">{p.id === caregiverId ? dict.mainCaregiver : shortRelation(p.relation)}</span>
         <small>{p.next}</small>
       </button>)}
     </div>)}

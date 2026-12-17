@@ -1,14 +1,41 @@
-import { ArrowRight, Baby, Bell, ChevronRight, HeartPulse, MessageCircle, Syringe, AlertTriangle, ScanLine } from 'lucide-react'
-import { household } from '../data/mock'
+import type { CSSProperties } from 'react'
+import { ArrowRight, Bell, ChevronRight, HeartPulse, MessageCircle, Syringe, AlertTriangle, ScanLine, WifiOff } from 'lucide-react'
 import { Card } from '../components/Shell'
 import { FamilyTree } from '../components/FamilyTree'
-import { greeting, days } from '../app/ui'
+import { greeting, statusClass } from '../app/ui'
 import { useApp } from '../app/AppContext'
+import { useFamily } from '../app/FamilyData'
+import { capitalise, nextWhen } from '../api/adapters'
+import { doseLabel, fmtLongDay, num, t } from '../i18n'
+
+const ICON_BG = { overdue: 'red-bg', due: 'red-bg', due_soon: 'amber-bg', up_to_date: 'blue-bg' } as const
 
 export function HomeScreen() {
-  const { go, d, showProfile } = useApp()
-  return <main className="content family-content"><div className="welcome-row"><div><div className="eyebrow">SATURDAY, 5 DECEMBER</div><h1>{greeting()}, Rina</h1><p>Here’s your family’s vaccination check-in.</p></div><button className="icon-button" onClick={() => go('alerts')} aria-label="Open alerts"><Bell size={19}/><i className="notification-dot"/></button></div><div className="home-grid"><div className="main-column"><Card className="family-tree-card"><div className="card-heading"><div><div className="eyebrow">YOUR HOUSEHOLD</div><h2>{d.familyTitle}</h2><small className="muted-copy">Tap anyone to see their vaccines</small></div><button className="link-button" onClick={() => go('family')}>{d.seeAll} <ArrowRight size={14}/></button></div><FamilyTree people={household} onOpen={showProfile} caregiverId="TT-2048-0312"/><div className="tree-legend"><span><i className="dot good"/> Up to date</span><span><i className="dot today"/> Due tomorrow</span><span><i className="dot soon"/> Coming up</span><span><i className="dot late"/> Needs attention</span><span className="caregiver-note"><HeartPulse size={12}/> Main caregiver</span></div></Card>
-      <div className="section-row"><h2>{d.upNext}</h2><button className="link-button" onClick={() => go('alerts')}>View all <ArrowRight size={14}/></button></div><Card className="upnext-card">{[household[5], household[3], household[2]].map((p,i)=><button className="upnext-row" key={p.id} onClick={() => showProfile(p)}><span className={`next-icon ${i===0?'red-bg':i===1?'amber-bg':'blue-bg'}`}><Syringe size={18}/></span><span className="next-copy"><b>{i===0?'Baby Akter · BCG and OPV-0':i===1?'Rafi Akter · Rabies dose 3':'Abdul Karim · Flu shot'}</b><small>{i===0?'Due now · 6 days old':i===1?'Tomorrow · Mugda Medical College Hospital':'In 5 days · Annual flu vaccine'}</small></span><span className={`status-tag ${i===0?'late':i===1?'today':'soon'}`}>{i===0?'Due now':i===1?'Tomorrow':'5 days'}</span><ChevronRight size={16} className="muted-icon"/></button>)}</Card></div>
-      <aside className="side-column"><Card className="summary-card"><div className="summary-title"><span className="summary-icon"><HeartPulse size={18}/></span><span><b>Family health</b><small>Last updated just now</small></span></div><div className="summary-count"><strong>4</strong><span>of 6<br/>up to date</span><div className="progress-ring"><div>67%</div></div></div><div className="progress-line"><i/></div><p>Two members need attention. You’ve got this.</p><button className="btn soft full" onClick={() => go('family')}>View family overview <ArrowRight size={15}/></button></Card><Card className="quick-card"><h3>{d.quickActions}</h3><button onClick={() => go('scan')}><span className="quick-icon blue-bg"><ScanLine size={17}/></span><span><b>{d.scanCard}</b><small>Add a dose from a paper card</small></span><ChevronRight size={16}/></button><button onClick={() => go('reminders')}><span className="quick-icon green-bg"><MessageCircle size={17}/></span><span><b>{d.reminders}</b><small>See what your family receives</small></span><ChevronRight size={16}/></button></Card><button className="rabies-banner" onClick={() => go('rabies')}><span className="rabies-emblem"><AlertTriangle size={20}/></span><span><b>Animal bite?</b><small>First aid and urgent care guide</small></span><ArrowRight size={17}/></button><Card className="little-tip"><span className="tip-bulb">✦</span><span><b>A little tip</b><small>Take a photo of old cards to keep a backup in one place.</small></span></Card></aside></div>
-    </main>
+  const { go, d, lang, showProfile } = useApp()
+  const { people, raw, live, meId, today } = useFamily()
+  const me = people.find(p => p.id === meId) ?? people[0]
+  const total = raw?.total ?? people.length
+  const upToDate = raw?.up_to_date ?? people.filter(p => p.status === 'up_to_date').length
+  const pct = total ? Math.round((upToDate / total) * 100) : 0
+  const needing = total - upToDate
+  // Up next: everyone with an open dose, soonest first. Offline, the sample household keeps its own text.
+  const upNext = raw
+    ? raw.members.filter(m => m.next).sort((a, b) => a.next!.due_date.localeCompare(b.next!.due_date)).slice(0, 3).map(m => {
+        const n = m.next!, person = people.find(p => p.id === m.tika_id)!
+        const when = capitalise(nextWhen(n, today, d, lang))
+        return { person, status: m.status, title: `${person.name} · ${n.vaccine[lang]} ${doseLabel(n.label.split(' · ')[0], lang)}`, when, sub: `${when} · ${d.relation[m.relation]}` }
+      })
+    : people.filter(p => p.status !== 'up_to_date').slice(0, 3).map(p => ({ person: p, status: p.status, title: p.name, when: d.status[p.status], sub: p.next }))
+
+  return <main className="content family-content">
+    {!live && <div className="review-warning"><WifiOff size={16}/> {d.offlineSample}</div>}
+    <div className="welcome-row"><div><div className="eyebrow">{fmtLongDay(today, lang).toUpperCase()}</div><h1>{greeting(d.greeting)}, {me.name.split(' ')[0]}</h1><p>{d.homeS.checkIn}</p></div><button className="icon-button" onClick={() => go('alerts')} aria-label={d.homeS.openAlerts}><Bell size={19}/><i className="notification-dot"/></button></div>
+    <div className="home-grid"><div className="main-column"><Card className="family-tree-card"><div className="card-heading"><div><div className="eyebrow">{d.homeS.household}</div><h2>{d.familyTitle}</h2><small className="muted-copy">{d.homeS.tapAnyone}</small></div><button className="link-button" onClick={() => go('family')}>{d.seeAll} <ArrowRight size={14}/></button></div><FamilyTree people={people} onOpen={showProfile} caregiverId={meId}/><div className="tree-legend"><span><i className="dot good"/> {d.status.up_to_date}</span><span><i className="dot today"/> {d.status.due_soon}</span><span><i className="dot soon"/> {d.status.due}</span><span><i className="dot late"/> {d.status.overdue}</span><span className="caregiver-note"><HeartPulse size={12}/> {d.mainCaregiver}</span></div></Card>
+      <div className="section-row"><h2>{d.upNext}</h2><button className="link-button" onClick={() => go('alerts')}>{d.homeS.viewAll} <ArrowRight size={14}/></button></div>
+      <Card className="upnext-card">
+        {upNext.length === 0 && <div className="upnext-row"><span className="next-icon green-bg"><Syringe size={18}/></span><span className="next-copy"><b>{d.allCaught}</b><small>{d.homeS.nothingNext}</small></span></div>}
+        {upNext.map(u => <button className="upnext-row" key={u.person.id} onClick={() => showProfile(u.person)}><span className={`next-icon ${ICON_BG[u.status]}`}><Syringe size={18}/></span><span className="next-copy"><b>{u.title}</b><small>{u.sub}</small></span><span className={`status-tag ${statusClass[u.status]}`}>{u.when}</span><ChevronRight size={16} className="muted-icon"/></button>)}
+      </Card></div>
+      <aside className="side-column"><Card className="summary-card"><div className="summary-title"><span className="summary-icon"><HeartPulse size={18}/></span><span><b>{d.homeS.familyHealth}</b><small>{d.homeS.updatedNow}</small></span></div><div className="summary-count"><strong>{num(upToDate, lang)}</strong><span style={{ whiteSpace: 'pre-line' }}>{t(d.homeS.ofUpToDate, { n: total }, lang)}</span><div className="progress-ring" style={{ '--pct': `${pct}%` } as CSSProperties}><div>{num(pct, lang)}%</div></div></div><div className="progress-line"><i style={{ width: `${pct}%` }}/></div><p>{needing === 0 ? d.homeS.allGood : needing === 1 ? d.homeS.oneNeedsAttention : t(d.homeS.needAttention, { n: needing }, lang)}</p><button className="btn soft full" onClick={() => go('family')}>{d.homeS.familyOverview} <ArrowRight size={15}/></button></Card><Card className="quick-card"><h3>{d.quickActions}</h3><button onClick={() => go('scan')}><span className="quick-icon blue-bg"><ScanLine size={17}/></span><span><b>{d.scanCard}</b><small>{d.homeS.addFromCard}</small></span><ChevronRight size={16}/></button><button onClick={() => go('reminders')}><span className="quick-icon green-bg"><MessageCircle size={17}/></span><span><b>{d.reminders}</b><small>{d.homeS.seeWhatFamilyGets}</small></span><ChevronRight size={16}/></button></Card><button className="rabies-banner" onClick={() => go('rabies')}><span className="rabies-emblem"><AlertTriangle size={20}/></span><span><b>{d.homeS.animalBite}</b><small>{d.homeS.firstAidGuide}</small></span><ArrowRight size={17}/></button><Card className="little-tip"><span className="tip-bulb">✦</span><span><b>{d.homeS.tip}</b><small>{d.homeS.tipText}</small></span></Card></aside></div>
+  </main>
 }
