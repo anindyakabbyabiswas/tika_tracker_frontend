@@ -1,0 +1,9 @@
+import { Check, Download, HeartPulse, ShieldCheck, Printer } from 'lucide-react'
+import { QRCodeSVG } from 'qrcode.react'
+import { Card, PageTitle } from '../components/Shell'
+import { useApp } from '../app/AppContext'
+
+export function DigitalCardScreen() {
+  const { back, selected } = useApp()
+  return <main className="content narrow printable"><PageTitle eyebrow="PERSONAL VACCINE RECORD" title="Digital vaccine card" subtitle="A portable copy of the doses on file." back={back('profile-person')}/><Card className="digital-card"><div className="digital-brand"><span className="brand-mark"><HeartPulse size={18}/></span><span>Tika <b>Tracker</b></span><span className="verified-pill"><ShieldCheck size={13}/> VERIFIED</span></div><div className="digital-person"><div><span className="tiny-label">VACCINE RECORD FOR</span><h2>{selected.name}</h2><span>{selected.age} years · {selected.relation}</span></div><div className="qr-box"><QRCodeSVG value={selected.id} size={82} level="M" includeMargin/></div></div><div className="digital-id"><span>TIKA ID</span><b>{selected.id}</b></div><h3>Recorded doses</h3>{selected.doses.filter(x=>x.status==='done').map((dose,i)=><div className="digital-dose" key={i}><span className="dose-check"><Check size={14}/></span><span><b>{dose.vaccine} · {dose.dose}</b><small>{dose.date} · {dose.place}</small></span><span className="digital-source">{dose.source}</span></div>)}{selected.doses.filter(x=>x.status==='done').length===0&&<p className="muted-copy">No completed doses have been added yet.</p>}<div className="digital-disclaimer">This card is a demo record using sample data. Confirm doses with your health worker.</div></Card><button className="btn primary full print-button" onClick={() => window.print()}><Printer size={16}/> Download / print card</button></main>
+}

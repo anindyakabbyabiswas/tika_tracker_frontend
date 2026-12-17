@@ -3,3 +3,5 @@ dist/
 build/
 .env
 AGENTS.MD
+test-results/
+playwright-report/
