@@ -24,7 +24,8 @@ async function request<T>(path: string, init: RequestInit & { role?: Role } = {}
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...rest,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+      // FormData (file uploads) sets its own multipart Content-Type with the boundary.
+      headers: { ...(rest.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
       signal: rest.signal ?? AbortSignal.timeout(15000),
     })
   } catch {

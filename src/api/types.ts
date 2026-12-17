@@ -43,3 +43,10 @@ export type DuplicateCandidate = {
 export type RegisterOut = { status: 'created' | 'claimed' | 'possible_duplicate'; person: PersonOut | null; candidates: DuplicateCandidate[] }
 export type LinkOut = { status: 'already_linked' | 'pending' | 'invited'; message: string }
 export type ConsentOut = { id: string; scope: 'family_share' | 'clinic_share' | 'agency_status' | 'manage' | 'view'; granted_to: string; granted_at: string; withdrawn_at: string | null }
+export type Vaccine = { code: string; name: LocalisedName; max_dose: number }
+export type ScanRow = {
+  vaccine_text: string; vaccine_code: string | null; dose_no: number | null; date: string | null; place: string
+  confidence: { vaccine: number; dose: number; date: number }; low: ('vaccine' | 'dose' | 'date')[]
+}
+export type ScanOut = { rows: ScanRow[]; provider: 'gemini' | 'openrouter' | 'sample'; name_guess: string | null; name_reader: 'ollama' | 'tesseract' | 'none'; low_confidence: number }
+export type DosesOut = { results: { vaccine_code: string; dose_no: number; outcome: string }[]; saved: number; kept_clinic: number }

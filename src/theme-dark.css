@@ -359,3 +359,8 @@
 @media(max-width:700px){:root[data-theme="dark"] .emp-table tr,:root[data-theme="dark"] .agency-table tr{border-bottom:1px solid hsl(206,24%,24.0%)}
 :root[data-theme="dark"] .emp-table td:nth-child(4),:root[data-theme="dark"] .agency-table td:nth-child(2){color:hsl(207,22%,54.0%)}
 }
+:root[data-theme="dark"] .crop-area{background:hsl(212,78%,29.5%)}
+:root[data-theme="dark"] .crop-box{border:2px solid hsl(212,77%,46.3%);background:hsla(212,77%,46.3%,0.12);box-shadow:0 0 0 9999px rgba(0,0,0,0.99)}
+:root[data-theme="dark"] .crop-box.name{border-color:hsl(156,30%,61.2%);background:hsla(156,69%,34.0%,0.12)}
+:root[data-theme="dark"] .review-field.low .input{border-color:hsl(37,73%,55.3%);background:hsl(40,50%,19.0%)}
+:root[data-theme="dark"] .confidence.low{background:hsl(34,50%,19.0%);color:hsl(36,71%,58.5%)}
