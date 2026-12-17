@@ -69,6 +69,7 @@ export function RegisterScreen() {
     setMatches(null)
     if (c.in_my_family) { notify(r.inFamily); go('family'); return }
     try {
+      if (!c.tika_id) return
       const out = await api<LinkOut>('family', '/relationships', { method: 'POST', body: JSON.stringify({ tika_id: c.tika_id, relation: rel === 'self' ? 'sibling' : rel }) })
       notify(out.message)
       go('family')
@@ -124,9 +125,12 @@ export function RegisterScreen() {
       <button className="modal-close" onClick={() => setMatches(null)} aria-label={r.cancel}><X size={18}/></button>
       <div className="modal-icon amber-bg"><UsersRound size={21}/></div><div className="eyebrow">{r.dupEyebrow}</div>
       <h2 id="dup-title">{r.dupTitle}</h2><p>{idMatch ? r.dupIdText : r.dupText}</p>
-      {matches.map(c => <div className="duplicate-match" key={c.tika_id}><span className="person-avatar">{initials(c.name[lang])}</span><span><b>{c.name[lang]}</b><small>{t(r.born, { y: digits(c.birth_year, lang) }, lang)}{c.area ? ` · ${c.area}` : ''}{c.in_my_family ? ` · ${r.inFamily}` : ''}</small></span><span className="match-score">{c.reason === 'id' ? r.sameId : r.possible}</span></div>)}
-      <button className="btn primary full" onClick={() => linkExisting(matches[0])}>{r.linkExisting}</button>
+      {matches.map((c, i) => <div className="duplicate-match" key={c.tika_id ?? i}><span className="person-avatar">{c.name[lang] ? initials(c.name[lang]).replace(/\./g, '') : '?'}</span><span><b>{c.name[lang] || r.registered}</b><small>{c.birth_year ? t(r.born, { y: digits(c.birth_year, lang) }, lang) : ''}{c.area ? ` · ${c.area}` : ''}{c.in_my_family ? ` · ${r.inFamily}` : ''}</small></span><span className="match-score">{c.reason === 'id' ? r.sameId : r.possible}</span></div>)}
+      {/* Only someone already in my family can be linked from here; anyone else must link me from their side. */}
+      {matches[0].in_my_family ? <button className="btn primary full" onClick={() => linkExisting(matches[0])}>{r.linkExisting}</button>
+        : <p className="muted-copy">{r.askHolder}</p>}
       {!idMatch && <button className="btn text-only full" onClick={() => submit(true)}>{r.createNew}</button>}
+      {!matches[0].in_my_family && idMatch && <button className="btn outline full" onClick={() => setMatches(null)}>{r.cancel}</button>}
     </div></div>}
   </main>
 }

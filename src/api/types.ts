@@ -38,7 +38,7 @@ export type RegisterIn = {
   their_consent: boolean; confirm_new: boolean
 }
 export type DuplicateCandidate = {
-  tika_id: string; name: LocalisedName; birth_year: number; area: string | null; score: number; reason: 'id' | 'name_dob'; in_my_family: boolean
+  tika_id: string | null; name: LocalisedName; birth_year: number; area: string | null; score: number; reason: 'id' | 'name_dob'; in_my_family: boolean
 }
 export type RegisterOut = { status: 'created' | 'possible_duplicate'; person: PersonOut | null; candidates: DuplicateCandidate[] }
 export type LinkOut = { status: 'already_linked' | 'pending' | 'invited'; message: string }

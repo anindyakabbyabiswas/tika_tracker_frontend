@@ -85,7 +85,8 @@ const en = {
     dupText: 'We found a record with a matching name and birth date. We never merge records on our own: you decide.',
     dupIdText: 'This ID number is already registered. It cannot be registered twice.', born: 'Born {y}',
     sameId: 'Same ID', possible: 'Possible match', inFamily: 'Already in your family', linkExisting: 'Yes, link this record',
-    createNew: 'No, create a new record', cancel: 'Cancel',
+    createNew: 'No, create a new record', cancel: 'Cancel', registered: 'Already registered',
+    askHolder: 'If this is the same person, ask them (or their clinic) to link you from their Tika Tracker.',
   },
 }
 
@@ -174,7 +175,8 @@ const bn: DeepString<Dictionary> = {
     dupText: 'একই রকম নাম ও জন্ম তারিখের একটি রেকর্ড পাওয়া গেছে। আমরা নিজে থেকে কখনো রেকর্ড মেলাই না: সিদ্ধান্ত আপনার।',
     dupIdText: 'এই পরিচয়পত্র নম্বর আগেই নিবন্ধিত। এটি দ্বিতীয়বার নিবন্ধন করা যাবে না।', born: 'জন্ম {y}',
     sameId: 'একই আইডি', possible: 'সম্ভাব্য মিল', inFamily: 'ইতিমধ্যে আপনার পরিবারে আছেন', linkExisting: 'হ্যাঁ, এই রেকর্ড যুক্ত করুন',
-    createNew: 'না, নতুন রেকর্ড তৈরি করুন', cancel: 'বাতিল',
+    createNew: 'না, নতুন রেকর্ড তৈরি করুন', cancel: 'বাতিল', registered: 'আগেই নিবন্ধিত',
+    askHolder: 'একই ব্যক্তি হলে, তাকে (বা তার ক্লিনিককে) তার টিকা ট্র্যাকার থেকে আপনাকে যুক্ত করতে বলুন।',
   },
 }
 
