@@ -32,7 +32,9 @@ async function request<T>(path: string, init: RequestInit & { role?: Role } = {}
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
-    const detail = typeof body.detail === 'string' ? body.detail : 'Request failed'
+    // FastAPI sends a string, or for 422 a list of field errors: show the first one in plain words.
+    const first = Array.isArray(body.detail) ? body.detail[0]?.msg : undefined
+    const detail = typeof body.detail === 'string' ? body.detail : typeof first === 'string' ? first.replace(/^Value error, /, '') : 'Request failed'
     throw new ApiError(res.status, detail)
   }
   return res.json() as Promise<T>

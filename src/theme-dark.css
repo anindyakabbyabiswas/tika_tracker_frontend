@@ -189,6 +189,8 @@
 :root[data-theme="dark"] .review-check{background:hsl(211,50%,19.0%);color:hsl(212,77%,62.3%)}
 :root[data-theme="dark"] .review-title p{color:hsl(208,15%,71.4%)}
 :root[data-theme="dark"] .review-warning{background:hsl(144,25%,18.8%);color:hsl(153,45%,51.7%)}
+:root[data-theme="dark"] .review-warning.error{background:hsl(7,50%,19.0%);color:hsl(4,58%,70.7%)}
+:root[data-theme="dark"] .review-warning.offline{background:hsl(34,50%,19.0%);color:hsl(36,71%,58.5%)}
 :root[data-theme="dark"] .review-field{border-top:1px solid hsl(206,25%,23.9%)}
 :root[data-theme="dark"] .confidence{background:hsl(144,45%,19.0%);color:hsl(155,55%,48.5%)}
 :root[data-theme="dark"] .confirm-row{border:1px solid hsl(140,21%,26.0%);background:hsl(214,30%,14.5%);color:hsl(147,30%,82.1%)}

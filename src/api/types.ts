@@ -30,3 +30,16 @@ export type FamilyMember = PersonOut & {
 export type FamilyOut = { today: string; me: string; members: FamilyMember[]; up_to_date: number; total: number }
 export type MeOut = { role: Role; display_name: string; tika_id: string | null; name_en: string | null; name_bn: string | null; clinic_id: string | null; agency_id: string | null }
 export type TokenOut = { token: string; role: Role; new_account: boolean; tika_id: string | null; clinic_id: string | null; agency_id: string | null }
+
+export type NewRelation = 'self' | 'child' | 'spouse' | 'parent' | 'sibling' | 'cared_for'
+export type RegisterIn = {
+  name_en: string; name_bn: string; dob: string; sex: 'F' | 'M' | 'X'; id_type: 'nid' | 'brn' | 'none'; id_number: string | null
+  relation: NewRelation; phone: string | null; consent_family_share: boolean; consent_clinic_share: boolean
+  their_consent: boolean; confirm_new: boolean
+}
+export type DuplicateCandidate = {
+  tika_id: string; name: LocalisedName; birth_year: number; area: string | null; score: number; reason: 'id' | 'name_dob'; in_my_family: boolean
+}
+export type RegisterOut = { status: 'created' | 'possible_duplicate'; person: PersonOut | null; candidates: DuplicateCandidate[] }
+export type LinkOut = { status: 'already_linked' | 'pending' | 'invited'; message: string }
+export type ConsentOut = { id: string; scope: 'family_share' | 'clinic_share' | 'agency_status' | 'manage' | 'view'; granted_to: string; granted_at: string; withdrawn_at: string | null }

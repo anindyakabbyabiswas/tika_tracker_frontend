@@ -56,6 +56,37 @@ const en = {
     verified: 'VERIFIED', recordFor: 'VACCINE RECORD FOR', recorded: 'Recorded doses', none: 'No completed doses have been added yet.',
     disclaimer: 'This card is a demo record using sample data. Confirm doses with your health worker.', print: 'Download / print card',
   },
+  accessS: {
+    eyebrow: 'PRIVACY & CONSENT', title: 'Who can see this record', subtitle: 'Turn off any line to withdraw consent. It takes effect at once.',
+    growing: 'Growing up', turns18: 'Turns 18 in {n} years', at18: 'At 18, they’re in control',
+    at18Text: 'Parents’ access ends automatically at 18. They then choose who keeps access.',
+    current: 'Current consents', family: 'Linked family members', clinic: 'Clinic: {name}', agency: 'Pilgrimage agency: {name}',
+    manages: '{name} manages this record', views: '{name} can view this record', since: 'Since {date}',
+    withdrawn: 'Withdrawn {date}', allowAgain: 'Allow again', withdrawOk: 'Consent withdrawn.', grantOk: 'Consent given.',
+    none: 'No consents recorded.', person: 'Record', needManage: 'Only the person, or whoever manages their record, can change this.',
+  },
+  regS: {
+    eyebrow: 'GET STARTED', title: 'Add a person', subtitle: 'Just the essentials. You can add more people anytime.',
+    who: 'Who are you registering?', adult: 'Adult', child: 'Child', noDoc: 'No document', nidShort: 'NID',
+    brnShort: 'Birth registration', qrShort: 'Get a QR card', relationLabel: 'This person is',
+    rel: { self: 'Me (new account)', spouse: 'My husband / wife', parent: 'My father / mother', sibling: 'My brother / sister',
+      cared_for: 'Someone I care for', child: 'My child' },
+    nameEn: 'Full name (English)', nameBn: 'Full name (Bangla)', dob: 'Date of birth', sex: 'Sex',
+    sexes: { F: 'Female', M: 'Male', X: 'Other' }, nid: 'National ID number', brn: 'Birth registration number',
+    nidPh: 'Enter the NID number', brnPh: 'Enter the 17-digit birth registration number', phone: 'Mobile number',
+    otp: 'Demo OTP', otpPh: '6 digit code', getCode: 'Get code', codeSent: 'Demo OTP: {code}', verified: 'Phone verified',
+    verify: 'Verify', consentTitle: 'Your record, your choice', shareFamily: 'Share this record with linked family members',
+    shareClinic: 'Let the registering clinic (Mugda Ward 7) see this record', theyAgreed: 'They agreed, in person, that I manage their record',
+    withdraw: 'You can withdraw consent anytime under Manage access.', qrNote: 'A health worker can issue a QR card during your clinic visit.',
+    cont: 'Continue', saving: 'Checking…', privacy: 'ID numbers are stored only as a one-way code. Only synthetic data in this demo.',
+    created: 'Record created. Tika ID {id}', offline: 'Cannot reach the server. Try again when the API is running.',
+    verifyFirst: 'Verify the phone number first', idInvalid: 'An NID has 10, 13 or 17 digits; a birth registration number has 17.',
+    dupEyebrow: 'POSSIBLE MATCH', dupTitle: 'Is this the same person?',
+    dupText: 'We found a record with a matching name and birth date. We never merge records on our own: you decide.',
+    dupIdText: 'This ID number is already registered. It cannot be registered twice.', born: 'Born {y}',
+    sameId: 'Same ID', possible: 'Possible match', inFamily: 'Already in your family', linkExisting: 'Yes, link this record',
+    createNew: 'No, create a new record', cancel: 'Cancel',
+  },
 }
 
 export type Dictionary = typeof en
@@ -114,6 +145,37 @@ const bn: DeepString<Dictionary> = {
     verified: 'যাচাইকৃত', recordFor: 'টিকা রেকর্ড', recorded: 'দেওয়া ডোজ', none: 'এখনো কোনো সম্পন্ন ডোজ যোগ হয়নি।',
     disclaimer: 'এটি নমুনা তথ্যের ডেমো কার্ড। ডোজ সম্পর্কে স্বাস্থ্যকর্মীর সঙ্গে নিশ্চিত হোন।', print: 'কার্ড ডাউনলোড / প্রিন্ট',
   },
+  accessS: {
+    eyebrow: 'গোপনীয়তা ও সম্মতি', title: 'কে এই রেকর্ড দেখতে পারবে', subtitle: 'সম্মতি তুলে নিতে যেকোনো লাইন বন্ধ করুন। সঙ্গে সঙ্গে কার্যকর হবে।',
+    growing: 'বড় হচ্ছে', turns18: '{n} বছর পর ১৮ হবে', at18: '১৮ বছরে নিয়ন্ত্রণ তার হাতে',
+    at18Text: '১৮ বছর হলে মা-বাবার অ্যাক্সেস নিজে থেকেই শেষ হয়। তখন সে ঠিক করবে কে অ্যাক্সেস রাখবে।',
+    current: 'বর্তমান সম্মতি', family: 'সংযুক্ত পরিবারের সদস্যরা', clinic: 'ক্লিনিক: {name}', agency: 'হজ এজেন্সি: {name}',
+    manages: '{name} এই রেকর্ড দেখাশোনা করেন', views: '{name} এই রেকর্ড দেখতে পারেন', since: '{date} থেকে',
+    withdrawn: '{date} তারিখে তুলে নেওয়া হয়েছে', allowAgain: 'আবার অনুমতি দিন', withdrawOk: 'সম্মতি তুলে নেওয়া হয়েছে।', grantOk: 'সম্মতি দেওয়া হয়েছে।',
+    none: 'কোনো সম্মতি নেই।', person: 'রেকর্ড', needManage: 'শুধু ব্যক্তি নিজে বা যিনি রেকর্ড দেখাশোনা করেন তিনিই এটি বদলাতে পারেন।',
+  },
+  regS: {
+    eyebrow: 'শুরু করুন', title: 'নতুন সদস্য যোগ করুন', subtitle: 'শুধু জরুরি তথ্য। পরে আরও সদস্য যোগ করতে পারবেন।',
+    who: 'কাকে নিবন্ধন করছেন?', adult: 'প্রাপ্তবয়স্ক', child: 'শিশু', noDoc: 'কাগজপত্র নেই', nidShort: 'এনআইডি',
+    brnShort: 'জন্ম নিবন্ধন', qrShort: 'কিউআর কার্ড নিন', relationLabel: 'এই ব্যক্তি',
+    rel: { self: 'আমি নিজে (নতুন অ্যাকাউন্ট)', spouse: 'আমার স্বামী / স্ত্রী', parent: 'আমার বাবা / মা', sibling: 'আমার ভাই / বোন',
+      cared_for: 'যার দেখাশোনা আমি করি', child: 'আমার সন্তান' },
+    nameEn: 'পূর্ণ নাম (ইংরেজিতে)', nameBn: 'পূর্ণ নাম (বাংলায়)', dob: 'জন্ম তারিখ', sex: 'লিঙ্গ',
+    sexes: { F: 'নারী', M: 'পুরুষ', X: 'অন্যান্য' }, nid: 'জাতীয় পরিচয়পত্র নম্বর', brn: 'জন্ম নিবন্ধন নম্বর',
+    nidPh: 'এনআইডি নম্বর লিখুন', brnPh: '১৭ সংখ্যার জন্ম নিবন্ধন নম্বর লিখুন', phone: 'মোবাইল নম্বর',
+    otp: 'ডেমো ওটিপি', otpPh: '৬ সংখ্যার কোড', getCode: 'কোড নিন', codeSent: 'ডেমো ওটিপি: {code}', verified: 'ফোন যাচাই হয়েছে',
+    verify: 'যাচাই করুন', consentTitle: 'আপনার রেকর্ড, আপনার সিদ্ধান্ত', shareFamily: 'সংযুক্ত পরিবারের সদস্যদের সঙ্গে এই রেকর্ড শেয়ার করুন',
+    shareClinic: 'নিবন্ধনকারী ক্লিনিক (মুগদা ওয়ার্ড ৭) এই রেকর্ড দেখতে পারবে', theyAgreed: 'তিনি সামনাসামনি সম্মতি দিয়েছেন যে আমি তার রেকর্ড দেখাশোনা করব',
+    withdraw: '“অ্যাক্সেস পরিচালনা” থেকে যেকোনো সময় সম্মতি তুলে নিতে পারবেন।', qrNote: 'ক্লিনিকে গেলে স্বাস্থ্যকর্মী একটি কিউআর কার্ড দিতে পারবেন।',
+    cont: 'এগিয়ে যান', saving: 'যাচাই হচ্ছে…', privacy: 'পরিচয়পত্র নম্বর শুধু একমুখী কোড হিসেবে রাখা হয়। এই ডেমোতে শুধু কাল্পনিক তথ্য।',
+    created: 'রেকর্ড তৈরি হয়েছে। টিকা আইডি {id}', offline: 'সার্ভারে পৌঁছানো যাচ্ছে না। এপিআই চালু হলে আবার চেষ্টা করুন।',
+    verifyFirst: 'আগে ফোন নম্বর যাচাই করুন', idInvalid: 'এনআইডি ১০, ১৩ বা ১৭ সংখ্যার হয়; জন্ম নিবন্ধন নম্বর ১৭ সংখ্যার।',
+    dupEyebrow: 'সম্ভাব্য মিল', dupTitle: 'এটি কি একই ব্যক্তি?',
+    dupText: 'একই রকম নাম ও জন্ম তারিখের একটি রেকর্ড পাওয়া গেছে। আমরা নিজে থেকে কখনো রেকর্ড মেলাই না: সিদ্ধান্ত আপনার।',
+    dupIdText: 'এই পরিচয়পত্র নম্বর আগেই নিবন্ধিত। এটি দ্বিতীয়বার নিবন্ধন করা যাবে না।', born: 'জন্ম {y}',
+    sameId: 'একই আইডি', possible: 'সম্ভাব্য মিল', inFamily: 'ইতিমধ্যে আপনার পরিবারে আছেন', linkExisting: 'হ্যাঁ, এই রেকর্ড যুক্ত করুন',
+    createNew: 'না, নতুন রেকর্ড তৈরি করুন', cancel: 'বাতিল',
+  },
 }
 
 export const dictionary = { en, bn: bn as Dictionary }
@@ -123,6 +185,9 @@ export type Language = keyof typeof dictionary
 export function t(template: string, vars: Record<string, string | number>, lang: Language): string {
   return template.replace(/\{(\w+)\}/g, (_, k) => typeof vars[k] === 'number' ? num(vars[k] as number, lang) : String(vars[k] ?? ''))
 }
+
+/** Digits only, no grouping (years, codes): 2017 -> ২০১৭ in Bangla. */
+export const digits = (v: string | number, lang: Language) => lang === 'bn' ? String(v).replace(/\d/g, x => '০১২৩৪৫৬৭৮৯'[+x]) : String(v)
 
 export const num = (n: number, lang: Language) => n.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-IN')
 
