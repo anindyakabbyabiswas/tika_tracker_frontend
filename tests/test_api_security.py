@@ -93,3 +93,16 @@ def test_audit_log_cannot_be_truncated(client):
     from sqlalchemy import text
     with db() as s, pytest.raises(Exception, match="append-only"):
         s.execute(text("truncate tika.audit_log"))
+
+
+def test_otp_insert_race_returns_429_not_500(client, monkeypatch):
+    """Two first-time OTP requests racing: the loser gets the resend 429, never a 500."""
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.orm import Session
+
+    def boom(self, *a, **k):
+        raise IntegrityError("insert", {}, Exception("otp_pkey"))
+
+    monkeypatch.setattr(Session, "commit", boom)
+    r = client.post("/auth/otp", json={"phone": "01700009999"})
+    assert r.status_code == 429

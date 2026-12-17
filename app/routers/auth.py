@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import clock
@@ -42,7 +43,11 @@ def request_otp(body: OtpIn, db: Session = Depends(get_db)):
         row = Otp(phone_hash=ph, attempts=0)
     row.code_hash, row.expires_at = hash_code(code), now + CODE_TTL
     db.merge(row)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # two requests for the same phone at once: the other one already sent a code
+        db.rollback()
+        raise HTTPException(429, "Please wait 30 seconds before asking for a new code")
     # Real SMS delivery of the code is out of scope for the demo (SRS: "simulated in the demo").
     return OtpOut(sent=True, demo_code=code if s.demo_mode else None)
 
