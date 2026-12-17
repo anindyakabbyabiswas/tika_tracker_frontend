@@ -104,7 +104,7 @@ export function RegisterScreen() {
       {kind !== 'none' && <><label className="field-label" htmlFor="idnumber">{kind === 'adult' ? r.nid : r.brn}</label>
         <input id="idnumber" className="input" required inputMode="numeric" autoComplete="off" placeholder={kind === 'adult' ? r.nidPh : r.brnPh} value={form.idNumber} onChange={set('idNumber')}/></>}
 
-      {isSelf && <><label className="field-label" htmlFor="phone">{r.phone}</label>
+      {isSelf && <><small className="muted-copy">{r.selfHint}</small><label className="field-label" htmlFor="phone">{r.phone}</label>
         <div className="input-prefix"><span>+880</span><input id="phone" inputMode="tel" placeholder="1XXX-XXXXXX" value={form.phone} onChange={e => { set('phone')(e); setPhoneOk(false) }}/></div>
         {phoneOk ? <div className="privacy-note"><CheckCircle2 size={15}/> {r.verified}</div>
           : <div className="otp-line"><div style={{ flex: 1 }}><label className="field-label" htmlFor="otp">{r.otp}</label><input id="otp" className="input otp-input" inputMode="numeric" maxLength={6} placeholder={r.otpPh} value={form.otp} onChange={set('otp')}/></div><button type="button" className="text-button" onClick={getCode}>{r.getCode}</button><button type="button" className="btn soft" disabled={form.otp.length !== 6} onClick={verify}>{r.verify}</button></div>}</>}
