@@ -265,3 +265,10 @@ class AppSetting(Base):
     __tablename__ = "app_setting"
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[str] = mapped_column(Text)
+
+
+class DemoSimRegistry(Base):
+    """DEMO ONLY: synthetic stand-in for the government phone-to-NID record (see services.nid_registry)."""
+    __tablename__ = "demo_sim_registry"
+    phone_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    nid_hash: Mapped[str] = mapped_column(Text)

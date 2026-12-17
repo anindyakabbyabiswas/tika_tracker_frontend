@@ -22,6 +22,7 @@ from app.deps import Actor
 from app.models import Account, Consent, Permission, Person, Relationship
 from app.schemas.registration import RegisterIn
 from app.security import encrypt_phone, hash_identifier, normalise_phone, phone_lookup_hash
+from app.services.nid_registry import phone_registered_to
 from app.services.duplicate import Candidate, Probe, find_candidates
 from app.services.permissions import ADULT_AGE, age_years, permission_valid, visible_owner_ids
 
@@ -85,21 +86,28 @@ def candidates_for(db: Session, body: RegisterIn, me: Person | None, id_hash: st
     return find_candidates(db, Probe([body.name_en, body.name_bn], body.dob, parent_names, id_hash))
 
 
-def claimable(db: Session, acc: Account, body: RegisterIn, found: list[Candidate]) -> Person | None:
-    """An adult whose record a relative created takes it over (no copy, no merge) when all of these hold:
-    they sign up for themselves, their NID matches the record, the record carries the phone they just verified
-    by OTP, the date of birth matches, and no account owns the record yet."""
-    if body.relation != "self" or body.id_type != "nid":
+def claimable(db: Session, acc: Account, body: RegisterIn, found: list[Candidate]) -> tuple[Person, str] | None:
+    """An adult whose record a relative created takes it over (no copy, no merge). They sign up for themselves with
+    the phone they just verified by OTP and their NID, the NID matches the record, the date of birth matches, no
+    account owns the record yet, and the phone is vouched for by one of:
+      "stored":   it is the mobile the relative saved on the record, or
+      "registry": the government phone-to-NID record says this number is registered to this NID (nid_registry).
+    Returns (record, route) or None."""
+    if body.relation != "self" or body.id_type != "nid" or not body.phone:
         return None
     ids = [c.person for c in found if c.reason == "id"]
     if len(ids) != 1:
         return None
     p = ids[0]
-    if p.phone_hash != acc.phone_hash or p.dob != body.dob or p.status != "active":
+    if p.dob != body.dob or p.status != "active" or p.nid_hash is None:
         return None
     if db.scalar(select(Account.id).where(Account.person_id == p.id)) is not None:
         return None
-    return p
+    if p.phone_hash is not None and p.phone_hash == acc.phone_hash:
+        return p, "stored"
+    if phone_registered_to(db, body.phone, p.nid_hash):
+        return p, "registry"
+    return None
 
 
 def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None, list[Candidate], set[uuid.UUID], bool]:
@@ -135,9 +143,12 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
     id_hash = hash_identifier(body.id_type, body.id_number) if body.id_type != "none" else None
     found = candidates_for(db, body, me, id_hash)
     mine = {pid for pid, _ in visible_owner_ids(db, me.id)} if me else set()
-    if (owned := claimable(db, acc, body, found)) is not None:
+    if (claim := claimable(db, acc, body, found)) is not None:
+        owned, route = claim
         acc.person_id, acc.display_name = owned.id, owned.name_en
-        audit(db, actor.label, "person.claim", owned.tika_id, actor.ip)
+        if route == "registry":  # the verified number becomes the record's own contact number
+            owned.phone_hash, owned.phone_enc = acc.phone_hash, encrypt_phone(body.phone)
+        audit(db, actor.label, f"person.claim.{route}", owned.tika_id, actor.ip)
         commit_or_409(db)
         return owned, [], set(), True
     if found and (not body.confirm_new or any(c.reason == "id" for c in found)):

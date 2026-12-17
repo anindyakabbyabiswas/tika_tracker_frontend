@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.db import SessionLocal
-from app.models import (Account, Agency, Campaign, Clinic, Consent, Course, Dose, Permission, Person, Relationship,
+from app.models import (Account, Agency, DemoSimRegistry, Campaign, Clinic, Consent, Course, Dose, Permission, Person, Relationship,
                         TravelGroup, TravelMember)
 from app.rules.engine import CourseInfo, GivenDose, Subject, compute_schedule, load_rules
 from app.security import encrypt_phone, hash_identifier, phone_lookup_hash
@@ -31,7 +31,7 @@ PHONES = {"rina": "01700000001", "karim": "01700000002", "abdul": "01700000003",
           "clinic": "01700000100", "agency": "01700000200", "admin": "01700000300"}
 
 # Tables wiped on reseed. audit_log is append-only and kept; kb_* and assistant_log are kept too.
-WIPE = ["handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
+WIPE = ["demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
         "consent", "permission", "relationship", "otp", "account", "person", "agency", "clinic", "app_setting"]
 
 
@@ -196,6 +196,9 @@ def seed(db: Session) -> dict:
     account(db, PHONES["clinic"], "clinic", "Mugda Ward 7 care team", clinic=W7)
     account(db, PHONES["agency"], "agency", "Baitul Safar staff", agency="baitul-safar")
     account(db, PHONES["admin"], "admin", "Tika admin")
+    # Synthetic stand-in for the government SIM registry: each household adult's phone is registered to their NID.
+    for key, nid in (("rina", "4612049871"), ("karim", "1988269451234"), ("abdul", "19592694511054321")):
+        db.add(DemoSimRegistry(phone_hash=phone_lookup_hash(PHONES[key]), nid_hash=hash_identifier("nid", nid)))
 
     # ---------------- 40 Ward 7 patients ----------------
     overdue_count = 0

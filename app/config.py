@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     ollama_vision_model: str = "qwen2.5vl:3b"
     name_reader: str = "ollama"  # ollama | tesseract | none
 
+    # Phone-to-NID check for taking over a record (services.nid_registry): demo | none.
+    # "demo" reads synthetic hashed pairs; a real government verification service plugs in here later.
+    nid_registry: str = "demo"
+
     # RAG
     rag_relevance_threshold: float = 0.5
 

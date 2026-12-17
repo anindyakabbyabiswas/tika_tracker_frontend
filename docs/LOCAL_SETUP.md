@@ -54,6 +54,7 @@ What each value is (`.env.example` lists them all):
 | `GEMINI_API_KEY` | Google AI Studio key. Used for card reading, answers, query rewriting, re-ranking and embeddings. |
 | `OPENROUTER_API_KEY` | Fallback used when Gemini returns 429 or a 5xx error (`google/gemma-4-31b-it:free`). |
 | `OLLAMA_URL`, `OLLAMA_VISION_MODEL` | Local name reader; the defaults are correct. |
+| `NID_REGISTRY=demo` | Phone-to-NID check used when an adult takes over their record. `demo` reads synthetic hashed pairs from the seed; nothing is sent anywhere. |
 | `SMS_PROVIDER=log` | SMS goes only to the on-screen SMS log. Set it to `twilio` and fill in `TWILIO_*` to send real texts from a trial account. |
 
 Check that it connects:

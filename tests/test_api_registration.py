@@ -277,7 +277,7 @@ def test_adult_claims_record_with_same_nid_and_phone(client, fresh_seed):
     assert any(c["scope"] == "manage" and c["granted_to"] == f"person:{RINA}" for c in consents)
     assert client.get(f"/persons/{tid}", headers=auth(PHONES["rina"])).status_code == 200
     with db() as s:
-        assert s.scalar(select(AuditLog).where(AuditLog.action == "person.claim", AuditLog.target == tid))
+        assert s.scalar(select(AuditLog).where(AuditLog.action == "person.claim.stored", AuditLog.target == tid))
 
 
 def test_claim_needs_matching_phone_and_dob_and_happens_once(client, fresh_seed):
@@ -299,3 +299,43 @@ def test_record_without_phone_cannot_be_claimed(client, fresh_seed):
 def test_child_record_takes_no_phone(client, fresh_seed):
     r = client.post("/persons", json=child(phone="01799999014"), headers=auth(PHONES["rina"]))
     assert r.status_code == 422
+
+
+def test_claim_via_government_phone_nid_record_without_stored_phone(client, fresh_seed):
+    from app.models import DemoSimRegistry
+    from app.security import hash_identifier, phone_lookup_hash
+    tid = _relative_registers_adult(client, None)          # the relative did not add her phone
+    with db() as s:                                         # synthetic "government" record: phone -> her NID
+        s.add(DemoSimRegistry(phone_hash=phone_lookup_hash("01799999020"), nid_hash=hash_identifier("nid", "1960269451234")))
+        s.commit()
+    h = new_account(client, "01799999020")
+    r = _self_signup(client, h, "01799999020")
+    assert r["status"] == "claimed" and r["person"]["tika_id"] == tid
+    with db() as s:
+        p = s.scalar(select(Person).where(Person.tika_id == tid))
+        assert p.phone_hash == phone_lookup_hash("01799999020")
+        assert s.scalar(select(AuditLog).where(AuditLog.action == "person.claim.registry", AuditLog.target == tid))
+
+
+def test_registry_number_for_another_nid_cannot_claim(client, fresh_seed):
+    from app.models import DemoSimRegistry
+    from app.security import hash_identifier, phone_lookup_hash
+    _relative_registers_adult(client, None)
+    with db() as s:
+        s.add(DemoSimRegistry(phone_hash=phone_lookup_hash("01799999021"), nid_hash=hash_identifier("nid", "1111111111")))
+        s.commit()
+    h = new_account(client, "01799999021")
+    assert _self_signup(client, h, "01799999021")["status"] == "possible_duplicate"
+
+
+def test_registry_off_means_stored_phone_only(client, fresh_seed, monkeypatch):
+    from app.config import get_settings
+    from app.models import DemoSimRegistry
+    from app.security import hash_identifier, phone_lookup_hash
+    _relative_registers_adult(client, None)
+    with db() as s:
+        s.add(DemoSimRegistry(phone_hash=phone_lookup_hash("01799999022"), nid_hash=hash_identifier("nid", "1960269451234")))
+        s.commit()
+    monkeypatch.setattr(get_settings(), "nid_registry", "none")
+    h = new_account(client, "01799999022")
+    assert _self_signup(client, h, "01799999022")["status"] == "possible_duplicate"
