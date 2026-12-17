@@ -51,8 +51,10 @@ class RegisterIn(RequestModel):
 
 
 class DuplicateCandidateOut(ApiModel):
-    """Enough to recognise the person, nothing more: no ID numbers, phone or full date of birth."""
-    tika_id: TikaId
+    """For someone already in my family: their name and Tika ID. For anyone else only initials, birth year and area,
+    so the check cannot be used to look people up by NID or by name and birth date. An ID match outside my family
+    shows nothing identifying at all."""
+    tika_id: TikaId | None
     name: LocalisedName
     birth_year: int
     area: str | None
@@ -90,15 +92,26 @@ class LinkRequestOut(ApiModel):
     from_name: LocalisedName
     for_tika_id: TikaId
     level: Literal["manage", "view"]
+    relation: str | None
 
 
 ConsentScope = Literal["family_share", "clinic_share", "agency_status", "manage", "view"]
+# Person-to-person access ("manage"/"view") is granted only by accepting a link request, so Consent and Permission
+# never disagree; this endpoint grants sharing with family, a clinic or an agency.
+GrantScope = Literal["family_share", "clinic_share", "agency_status"]
 
 
 class ConsentIn(RequestModel):
     tika_id: TikaId
-    scope: ConsentScope
-    granted_to: str = Field(pattern=r"^(linked_family|clinic:[a-z0-9-]+|agency:[a-z0-9-]+|person:TT-\d{4}-\d{4})$")
+    scope: GrantScope
+    granted_to: str = Field(pattern=r"^(linked_family|clinic:[a-z0-9-]+|agency:[a-z0-9-]+)$")
+
+    @model_validator(mode="after")
+    def grantee_fits_scope(self):
+        want = {"family_share": "linked_family", "clinic_share": "clinic:", "agency_status": "agency:"}[self.scope]
+        if not self.granted_to.startswith(want):
+            raise ValueError("This kind of consent cannot be given to that recipient")
+        return self
 
 
 class ConsentOut(ApiModel):

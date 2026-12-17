@@ -18,6 +18,12 @@ def db():
     return SessionLocal()
 
 
+@pytest.fixture(autouse=True)
+def _no_rate_limit_carryover():
+    from app.services import registration
+    registration._checks.clear()
+
+
 def child(**kw):
     body = dict(name_en="Tuhin Akter", name_bn="তুহিন আক্তার", dob=str(date.today() - timedelta(days=800)), sex="M",
                 id_type="brn", id_number="20242694511099999", relation="child", consent_family_share=True)
@@ -111,7 +117,10 @@ def test_self_registration_with_existing_nid_is_flagged(client, fresh_seed):
                 id_number=RINA_NID, relation="self", phone="01799999003", consent_family_share=True)
     r = client.post("/persons", json=body, headers=h).json()
     assert r["status"] == "possible_duplicate" and r["candidates"][0]["reason"] == "id"
-    assert r["candidates"][0]["in_my_family"] is False
+    c = r["candidates"][0]
+    # Someone else's NID reveals nothing about who holds it (review finding C1).
+    assert c["in_my_family"] is False and c["tika_id"] is None and c["name"] == {"en": "", "bn": ""}
+    assert c["birth_year"] == 0 and c["area"] is None
 
 
 def test_link_request_needs_owner_acceptance(client, fresh_seed):
@@ -169,3 +178,75 @@ def test_consents_need_manage_access(client, fresh_seed):
     r = client.post("/consents", json={"tika_id": RINA, "scope": "clinic_share", "granted_to": "anyone"},
                     headers=auth(PHONES["rina"]))
     assert r.status_code == 422
+
+
+def test_name_match_outside_family_shows_only_initials(client, fresh_seed):
+    h = new_account(client, "01799999006")
+    with db() as s:
+        rafi = s.scalar(select(Person).where(Person.tika_id == RAFI))
+        dob = str(rafi.dob)
+    body = dict(name_en="Rafi Akter", name_bn="রাফি আক্তার", dob=dob, sex="M", id_type="none", relation="self",
+                phone="01799999006", consent_family_share=True)
+    c = client.post("/persons", json=body, headers=h).json()["candidates"][0]
+    assert c["tika_id"] is None and c["name"]["en"] == "R. A."
+    with db() as s:  # the disclosure is audited against the matched record
+        assert s.scalar(select(AuditLog).where(AuditLog.action == "person.duplicate_match", AuditLog.target == RAFI))
+
+
+def test_duplicate_checks_are_rate_limited(client, fresh_seed, monkeypatch):
+    from app.services import registration
+    monkeypatch.setattr(registration, "CHECKS_PER_HOUR", 2)
+    body = child(name_en="Rafi Akter", name_bn="রাফি আক্তার", id_number=RAFI_BRN)
+    codes = [client.post("/persons", json=body, headers=auth(PHONES["rina"])).status_code for _ in range(3)]
+    assert codes == [200, 200, 429]
+
+
+def test_phone_invite_does_not_reveal_registration(client, fresh_seed):
+    known = client.post("/relationships", json={"phone": PHONES["abdul"], "relation": "parent"}, headers=auth(PHONES["karim"])).json()
+    unknown = client.post("/relationships", json={"phone": "01711111112", "relation": "parent"}, headers=auth(PHONES["karim"])).json()
+    assert known == unknown
+
+
+def test_grant_is_idempotent_and_withdraw_really_ends_sharing(client, fresh_seed):
+    rina = auth(PHONES["rina"])
+    body = {"tika_id": RAFI, "scope": "clinic_share", "granted_to": "clinic:mugda-w7"}
+    a = client.post("/consents", json=body, headers=rina).json()
+    b = client.post("/consents", json=body, headers=rina).json()
+    assert a["id"] == b["id"]
+    assert client.get(f"/persons/{RAFI}", headers=auth(PHONES["clinic"])).status_code == 200
+    assert client.delete(f"/consents/{a['id']}", headers=rina).status_code == 204
+    assert client.get(f"/persons/{RAFI}", headers=auth(PHONES["clinic"])).status_code == 404
+
+
+def test_person_access_cannot_be_granted_by_consent_endpoint(client):
+    r = client.post("/consents", json={"tika_id": RINA, "scope": "manage", "granted_to": f"person:{KARIM}"},
+                    headers=auth(PHONES["rina"]))
+    assert r.status_code == 422
+    r = client.post("/consents", json={"tika_id": RINA, "scope": "clinic_share", "granted_to": "agency:baitul-safar"},
+                    headers=auth(PHONES["rina"]))
+    assert r.status_code == 422
+
+
+def test_link_edges_written_only_on_accept_and_adult_answers_for_self(client, fresh_seed):
+    from app.models import Relationship
+    h = new_account(client, "01799999007")
+    client.post("/persons", json=dict(name_en="Imran Ahmed", name_bn="ইমরান আহমেদ", dob="1980-01-01", sex="M",
+                                      id_type="none", relation="self", phone="01799999007",
+                                      consent_family_share=True), headers=h)
+    # Ask to link to Abdul (an adult Rina manages): only Abdul could answer, not Rina.
+    client.post("/relationships", json={"tika_id": "TT-7701-6204", "relation": "sibling"}, headers=h)
+    assert client.get("/relationships/requests", headers=auth(PHONES["rina"])).json() == []
+    # Ask to link to Rafi (a minor): Rina answers; no edge exists until she accepts.
+    client.post("/relationships", json={"tika_id": RAFI, "relation": "child"}, headers=h)
+    with db() as s:
+        rafi = s.scalar(select(Person).where(Person.tika_id == RAFI))
+        imran = s.scalar(select(Person).where(Person.name_en == "Imran Ahmed"))
+        edges = lambda: s.scalars(select(Relationship).where(Relationship.from_id == imran.id)).all()
+        assert edges() == []
+        req = client.get("/relationships/requests", headers=auth(PHONES["rina"])).json()
+        assert req[0]["relation"] == "child"
+        client.post(f"/relationships/requests/{req[0]['id']}/decline", headers=auth(PHONES["rina"]))
+        s.expire_all()
+        assert edges() == []
+        perm = s.scalar(select(Permission).where(Permission.owner_id == rafi.id, Permission.viewer_id == imran.id))
+        assert perm.status == "revoked"

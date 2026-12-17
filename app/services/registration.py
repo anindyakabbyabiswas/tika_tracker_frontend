@@ -7,10 +7,13 @@ every adult-to-adult link is source="invite" and needs the record owner's consen
 from __future__ import annotations
 
 import secrets
+import time
 import uuid
+from collections import defaultdict, deque
 
 from fastapi import HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import clock
@@ -20,7 +23,7 @@ from app.models import Account, Consent, Permission, Person, Relationship
 from app.schemas.registration import RegisterIn
 from app.security import encrypt_phone, hash_identifier, phone_lookup_hash
 from app.services.duplicate import Candidate, Probe, find_candidates
-from app.services.permissions import ADULT_AGE, age_years, visible_owner_ids
+from app.services.permissions import ADULT_AGE, age_years, permission_valid, visible_owner_ids
 
 # relation of the new person to me -> (edge me->new, edge new->me)
 EDGES = {
@@ -30,6 +33,29 @@ EDGES = {
     "sibling": ("sibling", "sibling"),
     "cared_for": ("caregiver", "cared_for"),
 }
+
+
+# Duplicate checks disclose that a record exists, so each account gets a limited number per hour.
+CHECKS_PER_HOUR = 20
+_checks: dict[uuid.UUID, deque[float]] = defaultdict(deque)
+
+
+def _rate_limit(account_id: uuid.UUID) -> None:
+    q, now = _checks[account_id], time.monotonic()
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= CHECKS_PER_HOUR:
+        raise HTTPException(429, "Too many registrations in an hour. Try again later.")
+    q.append(now)
+
+
+def commit_or_409(db: Session) -> None:
+    """Two requests racing on a unique key (same NID, same link, same Tika ID): the second one gets a 409."""
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "This was just saved by another request. Refresh and check before trying again.")
 
 
 def new_tika_id(db: Session) -> str:
@@ -80,11 +106,14 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
         if body.relation != "child" and age < ADULT_AGE:
             raise HTTPException(422, "Add a person under 18 as a child")
 
+    _rate_limit(acc.id)
     id_hash = hash_identifier(body.id_type, body.id_number) if body.id_type != "none" else None
     found = candidates_for(db, body, me, id_hash)
     mine = {pid for pid, _ in visible_owner_ids(db, me.id)} if me else set()
     if found and (not body.confirm_new or any(c.reason == "id" for c in found)):
-        audit(db, actor.label, "person.duplicate_check", None, actor.ip)
+        # Log which records this check pointed at, even when the response shows nothing identifying.
+        for c in found:
+            audit(db, actor.label, "person.duplicate_match", c.person.tika_id, actor.ip)
         db.commit()
         return None, found, mine
 
@@ -116,9 +145,9 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
             db.add(Permission(owner_id=p.id, viewer_id=me.id, level="manage", source="invite", alert_role="first"))
             consents.append(("manage", f"person:{me.tika_id}"))
     for scope, to in consents:
-        db.add(Consent(person_id=p.id, scope=scope, granted_to=to))
+        grant_consent(db, p, scope, to)
     audit(db, actor.label, "person.create", p.tika_id, actor.ip)
-    db.commit()
+    commit_or_409(db)
     return p, [], mine
 
 
@@ -133,14 +162,15 @@ def request_link(db: Session, actor: Actor, target: Person, relation: str) -> st
     level = "manage" if relation == "child" else "view"
     if perm is None:
         db.add(Permission(owner_id=target.id, viewer_id=me.id, level=level, source="invite", status="pending",
-                          alert_role="escalation"))
-    elif perm.status != "active":
-        perm.status, perm.level = "pending", level
-    # Remember the relation the requester claimed, as an unverified edge, so acceptance can complete the link.
-    mine_edge, theirs_edge = EDGES[relation]
-    link(db, me, target, mine_edge, theirs_edge, actor.account.id)
+                          alert_role="escalation", requested_relation=relation))
+    elif perm.status == "pending":
+        return "pending"  # one open request at a time
+    elif perm.status == "revoked" or not permission_valid(perm, target, clock.today(db), clock.now(db)):
+        # Declined, withdrawn, or a parent's access that ended at 18: the owner must agree again.
+        perm.status, perm.level, perm.source, perm.requested_relation = "pending", level, "invite", relation
+    # The claimed relation is stored on the request; family edges are written only when it is accepted.
     audit(db, actor.label, "link.request", target.tika_id, actor.ip)
-    db.commit()
+    commit_or_409(db)
     return "pending"
 
 
@@ -152,12 +182,16 @@ def account_person_by_phone(db: Session, phone: str) -> Person | None:
 def pending_requests_for(db: Session, actor: Actor) -> list[tuple[Permission, Person, Person]]:
     """Requests I can answer: for my own record, or for a child whose record I manage. (perm, requester, record)."""
     me = my_person(db, actor)
-    managed = [pid for pid, lvl in visible_owner_ids(db, me.id) if lvl in ("self", "manage")]
-    rows = db.execute(select(Permission).where(Permission.owner_id.in_(managed), Permission.status == "pending")).scalars().all()
+    today = clock.today(db)
+    levels = dict(visible_owner_ids(db, me.id))
+    rows = db.execute(select(Permission).where(Permission.owner_id.in_([pid for pid, lvl in levels.items() if lvl in ("self", "manage")]),
+                                               Permission.status == "pending")).scalars().all()
     if not rows:
         return []
     people = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_({r.viewer_id for r in rows} | {r.owner_id for r in rows})))}
-    return [(r, people[r.viewer_id], people[r.owner_id]) for r in rows]
+    # An adult answers for their own record; only a minor's record can be answered by the parent managing it.
+    return [(r, people[r.viewer_id], people[r.owner_id]) for r in rows
+            if levels[r.owner_id] == "self" or age_years(people[r.owner_id].dob, today) < ADULT_AGE]
 
 
 def answer_request(db: Session, actor: Actor, request_id: uuid.UUID, accept: bool) -> None:
@@ -167,18 +201,36 @@ def answer_request(db: Session, actor: Actor, request_id: uuid.UUID, accept: boo
     perm, requester, record = mine[request_id]
     perm.status = "active" if accept else "revoked"
     if accept:
-        db.add(Consent(person_id=record.id, scope=perm.level, granted_to=f"person:{requester.tika_id}"))
-        if age_years(record.dob, clock.today(db)) < ADULT_AGE and perm.level == "manage":
-            perm.source = "auto"  # a second parent of a minor: ends at 18 like the first
+        grant_consent(db, record, perm.level, f"person:{requester.tika_id}")
+        if age_years(record.dob, clock.today(db)) < ADULT_AGE:
+            perm.source = "auto"  # given on a minor's behalf: ends at 18, then the young adult decides (FR-FAM-02)
+        if perm.requested_relation:
+            mine_edge, theirs_edge = EDGES[perm.requested_relation]
+            link(db, requester, record, mine_edge, theirs_edge, actor.account.id)
     audit(db, actor.label, "link.accept" if accept else "link.decline", record.tika_id, actor.ip)
-    db.commit()
+    commit_or_409(db)
 
 
 # ---------- consent ----------
 
+def grant_consent(db: Session, record: Person, scope: str, granted_to: str) -> Consent:
+    """Idempotent: at most one active consent per (person, scope, grantee), so one withdrawal really ends it."""
+    existing = db.scalar(select(Consent).where(Consent.person_id == record.id, Consent.scope == scope,
+                                              Consent.granted_to == granted_to, Consent.withdrawn_at.is_(None)))
+    if existing is not None:
+        return existing
+    c = Consent(person_id=record.id, scope=scope, granted_to=granted_to)
+    db.add(c)
+    return c
+
+
 def withdraw_consent(db: Session, actor: Actor, consent: Consent, record: Person) -> None:
-    """FR-REG-05: withdrawing "manage"/"view" for a person also ends that person's access to the record."""
-    consent.withdrawn_at = clock.now(db)
+    """FR-REG-05: withdrawing "manage"/"view" for a person also ends that person's access to the record.
+    Every active row with the same scope and grantee is withdrawn, so no duplicate keeps the sharing alive."""
+    now = clock.now(db)
+    for c in db.scalars(select(Consent).where(Consent.person_id == record.id, Consent.scope == consent.scope,
+                                             Consent.granted_to == consent.granted_to, Consent.withdrawn_at.is_(None))):
+        c.withdrawn_at = now
     if consent.scope in ("manage", "view") and consent.granted_to.startswith("person:"):
         viewer = db.scalar(select(Person).where(Person.tika_id == consent.granted_to.removeprefix("person:")))
         if viewer is not None:

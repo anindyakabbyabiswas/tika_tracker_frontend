@@ -101,6 +101,7 @@ class Permission(Base):
     source: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(Text, default="active")
     alert_role: Mapped[str] = mapped_column(Text, default="none")
+    requested_relation: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

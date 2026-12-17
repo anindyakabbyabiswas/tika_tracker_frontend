@@ -8,6 +8,7 @@ Pure functions here; the database lookup is in `find_candidates`.
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from datetime import date
@@ -36,7 +37,7 @@ def transliterate(text: str) -> str:
     """Bangla script to a rough Latin spelling; Latin text passes through. A consonant carries an implicit 'o'
     unless a vowel sign or hasant follows, or it ends the word (as in spoken Bangla names)."""
     out: list[str] = []
-    chars = list(text)
+    chars = list(unicodedata.normalize("NFC", text))
     for i, ch in enumerate(chars):
         nxt = chars[i + 1] if i + 1 < len(chars) else ""
         if ch in _CONS:
@@ -141,10 +142,10 @@ def find_candidates(db: Session, probe: Probe, limit: int = 3) -> list[Candidate
     """Exact ID-hash matches first, then name + DOB matches at or above the threshold.
     Only people born within a year of the probe are scored (one indexed query), plus any ID match."""
     lo, hi = date(probe.dob.year - 1, 1, 1), date(probe.dob.year + 1, 12, 31)
-    conds = [Person.dob.between(lo, hi)]
-    if probe.id_hash:
+    conds = [Person.dob.between(lo, hi) & (Person.status == "active")]
+    if probe.id_hash:  # an ID match counts whatever the record's status, so an ID can never be registered twice
         conds.append(or_(Person.nid_hash == probe.id_hash, Person.brn_hash == probe.id_hash))
-    people = db.scalars(select(Person).where(or_(*conds), Person.status == "active")).all()
+    people = db.scalars(select(Person).where(or_(*conds))).all()
     if not people:
         return []
     # Parent names of every candidate in one query.

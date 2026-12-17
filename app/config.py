@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     @classmethod
     def _real_secret(cls, v: str, info) -> str:
         if len(v) < 16 or v.startswith(("dev-only", "change-me")):
-            raise ValueError(f"{info.field_name.upper()} is missing or a placeholder: run scripts/gen_keys.py "
+            raise ValueError(f"{info.field_name.upper()} is missing or a placeholder: run `python -m scripts.gen_keys` "
                              "and put the values in .env (see docs/LOCAL_SETUP.md)")
         return v
 

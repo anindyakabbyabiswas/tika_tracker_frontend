@@ -11,8 +11,8 @@ from app.deps import Actor, require_role
 from app.models import Consent, Person
 from app.routers.persons import TikaIdPath
 from app.schemas.registration import ConsentIn, ConsentOut
-from app.services.records import load_person
-from app.services.registration import withdraw_consent
+from app.services.records import NOT_FOUND, load_person
+from app.services.registration import grant_consent, withdraw_consent
 
 router = APIRouter(tags=["consent"])
 
@@ -31,8 +31,7 @@ def list_consents(tika_id: str = TikaIdPath, actor: Actor = Depends(require_role
 @router.post("/consents", response_model=ConsentOut, status_code=201)
 def grant(body: ConsentIn, actor: Actor = Depends(require_role("family")), db: Session = Depends(get_db)):
     person, _ = load_person(db, actor, body.tika_id, "consent.grant", need_manage=True)
-    c = Consent(person_id=person.id, scope=body.scope, granted_to=body.granted_to)
-    db.add(c)
+    c = grant_consent(db, person, body.scope, body.granted_to)
     audit(db, actor.label, "consent.grant", person.tika_id, actor.ip)
     db.commit()
     db.refresh(c)
@@ -43,7 +42,7 @@ def grant(body: ConsentIn, actor: Actor = Depends(require_role("family")), db: S
 def withdraw(consent_id: uuid.UUID, actor: Actor = Depends(require_role("family")), db: Session = Depends(get_db)):
     c = db.get(Consent, consent_id)
     if c is None or c.withdrawn_at is not None:
-        raise HTTPException(404, "Consent not found")
+        raise HTTPException(404, NOT_FOUND)  # same answer as a consent on someone else's record
     record = db.get(Person, c.person_id)
     load_person(db, actor, record.tika_id, "consent.withdraw", need_manage=True)
     withdraw_consent(db, actor, c, record)
