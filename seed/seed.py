@@ -141,11 +141,11 @@ def seed(db: Session) -> dict:
 
     # ---------------- Rina's household ----------------
     rina = person(db, "TT-2048-0312", "Rina Akter", "রিনা আক্তার", years_ago(today, 32, 40), "F",
-                  phone=PHONES["rina"], nid="19940412345678")
+                  phone=PHONES["rina"], nid="4612049871")
     karim = person(db, "TT-1082-4951", "Karim Akter", "করিম আক্তার", years_ago(today, 38, 90), "M",
-                   phone=PHONES["karim"], nid="19880398765432", area="Dubai (abroad)")
+                   phone=PHONES["karim"], nid="1988269451234", area="Dubai (abroad)")
     abdul = person(db, "TT-7701-6204", "Abdul Karim", "আবদুল করিম", years_ago(today, 67, 200), "M",
-                   phone=PHONES["abdul"], nid="19590154321987")
+                   phone=PHONES["abdul"], nid="19592694511054321")
     rafi = person(db, "TT-2017-0834", "Rafi Akter", "রাফি আক্তার", years_ago(today, 9, 120), "M",
                   phone=PHONES["rina"], brn="20172694511023456", guardian="Rina Akter")
     nusrat = person(db, "TT-2012-7716", "Nusrat Akter", "নুসরাত আক্তার", years_ago(today, 14, 60), "F",

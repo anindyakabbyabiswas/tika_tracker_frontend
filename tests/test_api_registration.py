@@ -1,0 +1,171 @@
+"""Registration, duplicate check, family links and consent (UC-1: FR-REG-01..06, FR-FAM-01..03, NFR-PRV-01)."""
+from datetime import date, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from app.models import AuditLog, Permission, Person
+from seed.seed import PHONES
+from tests.conftest import auth
+
+RINA, KARIM, RAFI, NUSRAT = "TT-2048-0312", "TT-1082-4951", "TT-2017-0834", "TT-2012-7716"
+RAFI_BRN = "20172694511023456"
+RINA_NID = "4612049871"
+
+
+def db():
+    from app.db import SessionLocal
+    return SessionLocal()
+
+
+def child(**kw):
+    body = dict(name_en="Tuhin Akter", name_bn="তুহিন আক্তার", dob=str(date.today() - timedelta(days=800)), sex="M",
+                id_type="brn", id_number="20242694511099999", relation="child", consent_family_share=True)
+    body.update(kw)
+    return body
+
+
+def new_account(client, phone="01799999001") -> dict:
+    client.post("/auth/otp", json={"phone": phone})
+    r = client.post("/auth/verify", json={"phone": phone, "code": "123456"})
+    assert r.json()["new_account"] is True
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+def test_add_child_creates_record_link_and_parent_access(client, fresh_seed):
+    r = client.post("/persons", json=child(), headers=auth(PHONES["rina"]))
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["status"] == "created" and out["person"]["tika_id"].startswith("TT-")
+    fam = client.get("/me/family", headers=auth(PHONES["rina"])).json()
+    new = next(m for m in fam["members"] if m["tika_id"] == out["person"]["tika_id"])
+    assert new["relation"] == "son" and new["access"] == "manage"
+    with db() as s:
+        p = s.scalar(select(Person).where(Person.tika_id == out["person"]["tika_id"]))
+        assert p.brn_hash and len(p.brn_hash) == 64 and "2024269451" not in p.brn_hash  # stored only as a hash
+        assert s.scalar(select(AuditLog).where(AuditLog.action == "person.create", AuditLog.target == p.tika_id))
+
+
+def test_same_brn_is_flagged_and_never_created_twice(client, fresh_seed):
+    body = child(name_en="Rafi Akter", name_bn="রাফি আক্তার", id_number=RAFI_BRN)
+    r = client.post("/persons", json=body, headers=auth(PHONES["rina"])).json()
+    assert r["status"] == "possible_duplicate"
+    c = r["candidates"][0]
+    assert c["tika_id"] == RAFI and c["reason"] == "id" and c["in_my_family"] is True
+    assert set(c) == {"tika_id", "name", "birth_year", "area", "score", "reason", "in_my_family"}  # no dob, no ids
+    # confirm_new cannot override an ID match
+    r = client.post("/persons", json={**body, "confirm_new": True}, headers=auth(PHONES["rina"])).json()
+    assert r["status"] == "possible_duplicate"
+
+
+def test_spelling_variant_without_id_asks_then_creates_on_confirm(client, fresh_seed):
+    with db() as s:
+        rafi = s.scalar(select(Person).where(Person.tika_id == RAFI))
+        dob = str(rafi.dob)
+    body = child(name_en="Rafee Akhter", name_bn="রাফি আক্তার", dob=dob, id_type="none", id_number=None)
+    r = client.post("/persons", json=body, headers=auth(PHONES["rina"])).json()
+    assert r["status"] == "possible_duplicate" and r["candidates"][0]["tika_id"] == RAFI
+    assert r["candidates"][0]["reason"] == "name_dob"
+    r = client.post("/persons", json={**body, "confirm_new": True}, headers=auth(PHONES["rina"])).json()
+    assert r["status"] == "created" and r["person"]["tika_id"] != RAFI  # never merged
+
+
+def test_child_must_be_under_18_and_adult_needs_their_consent(client, fresh_seed):
+    adult_dob = str(date.today() - timedelta(days=365 * 40))
+    r = client.post("/persons", json=child(dob=adult_dob, id_type="nid", id_number="1234567890"), headers=auth(PHONES["rina"]))
+    assert r.status_code == 422
+    body = child(name_en="Jamila Begum", name_bn="জামিলা বেগম", dob=adult_dob, sex="F", id_type="nid",
+                 id_number="1234567890", relation="cared_for")
+    assert client.post("/persons", json=body, headers=auth(PHONES["rina"])).status_code == 422
+    r = client.post("/persons", json={**body, "their_consent": True}, headers=auth(PHONES["rina"]))
+    assert r.json()["status"] == "created"
+
+
+@pytest.mark.parametrize("bad", [{"id_number": "123"}, {"id_type": "brn", "id_number": "12345678901"},
+                                 {"id_type": "none", "id_number": "20242694511099999"}, {"dob": "2099-01-01"},
+                                 {"sex": "Q"}, {"extra": 1}])
+def test_invalid_input_rejected(client, bad):
+    assert client.post("/persons", json=child(**bad), headers=auth(PHONES["rina"])).status_code == 422
+
+
+def test_clinic_and_agency_cannot_register(client):
+    for who in ("clinic", "agency"):
+        assert client.post("/persons", json=child(), headers=auth(PHONES[who])).status_code == 403
+
+
+def test_self_registration_for_new_account(client, fresh_seed):
+    h = new_account(client)
+    body = dict(name_en="Shila Rahman", name_bn="শিলা রহমান", dob="1995-05-05", sex="F", id_type="nid",
+                id_number="1995123456789", relation="self", phone="01799999001", consent_family_share=True)
+    assert client.post("/persons", json={**body, "phone": "01799999002"}, headers=h).status_code == 422
+    r = client.post("/persons", json=body, headers=h).json()
+    assert r["status"] == "created"
+    me = client.get("/me", headers=h).json()
+    assert me["tika_id"] == r["person"]["tika_id"]
+    assert client.post("/persons", json=body, headers=h).status_code == 409
+
+
+def test_self_registration_with_existing_nid_is_flagged(client, fresh_seed):
+    h = new_account(client, "01799999003")
+    body = dict(name_en="Rina Akter", name_bn="রিনা আক্তার", dob="1994-04-12", sex="F", id_type="nid",
+                id_number=RINA_NID, relation="self", phone="01799999003", consent_family_share=True)
+    r = client.post("/persons", json=body, headers=h).json()
+    assert r["status"] == "possible_duplicate" and r["candidates"][0]["reason"] == "id"
+    assert r["candidates"][0]["in_my_family"] is False
+
+
+def test_link_request_needs_owner_acceptance(client, fresh_seed):
+    h = new_account(client, "01799999004")
+    client.post("/persons", json=dict(name_en="Habib Kabir", name_bn="হাবিব কবির", dob="1990-01-01", sex="M",
+                                      id_type="none", relation="self", phone="01799999004",
+                                      consent_family_share=True), headers=h)
+    r = client.post("/relationships", json={"tika_id": RINA, "relation": "sibling"}, headers=h).json()
+    assert r["status"] == "pending"
+    assert client.get(f"/persons/{RINA}", headers=h).status_code == 404  # not before Rina accepts
+    reqs = client.get("/relationships/requests", headers=auth(PHONES["rina"])).json()
+    assert len(reqs) == 1 and reqs[0]["from_name"]["en"] == "Habib Kabir"
+    assert client.post(f"/relationships/requests/{reqs[0]['id']}/accept", headers=auth(PHONES["rina"])).status_code == 204
+    assert client.get(f"/persons/{RINA}", headers=h).status_code == 200
+
+
+def test_link_to_unknown_or_existing_gives_no_lookup(client, fresh_seed):
+    r = client.post("/relationships", json={"phone": "01711111111", "relation": "spouse"}, headers=auth(PHONES["rina"]))
+    assert r.json()["status"] == "invited"
+    r = client.post("/relationships", json={"tika_id": RAFI, "relation": "child"}, headers=auth(PHONES["rina"]))
+    assert r.json()["status"] == "already_linked"
+
+
+def test_stranger_cannot_answer_someone_elses_request(client, fresh_seed):
+    h = new_account(client, "01799999005")
+    client.post("/persons", json=dict(name_en="Arif Islam", name_bn="আরিফ ইসলাম", dob="1991-01-01", sex="M",
+                                      id_type="none", relation="self", phone="01799999005",
+                                      consent_family_share=True), headers=h)
+    client.post("/relationships", json={"tika_id": NUSRAT, "relation": "child"}, headers=h)
+    req_id = client.get("/relationships/requests", headers=auth(PHONES["rina"])).json()[0]["id"]
+    assert client.post(f"/relationships/requests/{req_id}/accept", headers=h).status_code == 404
+
+
+def test_withdraw_manage_consent_revokes_access(client, fresh_seed):
+    rina = auth(PHONES["rina"])
+    body = child(name_en="Jamila Begum", name_bn="জামিলা বেগম", dob=str(date.today() - timedelta(days=365 * 60)), sex="F",
+                 id_type="none", id_number=None, relation="cared_for", their_consent=True)
+    tid = client.post("/persons", json=body, headers=rina).json()["person"]["tika_id"]
+    consents = client.get(f"/persons/{tid}/consents", headers=rina).json()
+    manage = next(c for c in consents if c["scope"] == "manage")
+    assert manage["granted_to"] == f"person:{RINA}"
+    assert client.delete(f"/consents/{manage['id']}", headers=rina).status_code == 204
+    assert client.get(f"/persons/{tid}", headers=rina).status_code == 404
+    with db() as s:
+        p = s.scalar(select(Person).where(Person.tika_id == tid))
+        assert s.scalar(select(Permission.status).where(Permission.owner_id == p.id)) == "revoked"
+
+
+def test_consents_need_manage_access(client, fresh_seed):
+    # Karim only views Rina's record: he may not read or change her consents (same 404 as "not shared").
+    assert client.get(f"/persons/{RINA}/consents", headers=auth(PHONES["karim"])).status_code == 404
+    r = client.post("/consents", json={"tika_id": RINA, "scope": "clinic_share", "granted_to": "clinic:mugda-w7"},
+                    headers=auth(PHONES["karim"]))
+    assert r.status_code == 404
+    r = client.post("/consents", json={"tika_id": RINA, "scope": "clinic_share", "granted_to": "anyone"},
+                    headers=auth(PHONES["rina"]))
+    assert r.status_code == 422
