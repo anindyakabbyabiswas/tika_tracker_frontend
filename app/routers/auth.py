@@ -16,6 +16,8 @@ from app.security import hash_code, issue_token, phone_lookup_hash
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 MAX_ATTEMPTS = 5
+RESEND_AFTER = timedelta(seconds=30)
+CODE_TTL = timedelta(minutes=10)
 
 
 def _phone_hash(phone: str) -> str:
@@ -30,9 +32,15 @@ def request_otp(body: OtpIn, db: Session = Depends(get_db)):
     s = get_settings()
     ph = _phone_hash(body.phone)
     code = s.demo_otp_code if s.demo_mode else f"{secrets.randbelow(10**6):06d}"
-    row = db.get(Otp, ph) or Otp(phone_hash=ph)
-    row.code_hash, row.attempts = hash_code(code), 0
-    row.expires_at = clock.now(db) + timedelta(minutes=10)
+    now = clock.now(db)
+    row = db.get(Otp, ph)
+    if row is not None and row.expires_at > now:
+        if row.expires_at - CODE_TTL + RESEND_AFTER > now:
+            raise HTTPException(429, "Please wait 30 seconds before asking for a new code")
+        # Wrong guesses still count against the new code until the old one would have expired.
+    else:
+        row = Otp(phone_hash=ph, attempts=0)
+    row.code_hash, row.expires_at = hash_code(code), now + CODE_TTL
     db.merge(row)
     db.commit()
     # Real SMS delivery of the code is out of scope for the demo (SRS: "simulated in the demo").

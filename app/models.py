@@ -136,6 +136,7 @@ class Dose(Base):
     place: Mapped[str | None] = mapped_column(Text)
     batch: Mapped[str | None] = mapped_column(Text)
     product: Mapped[str | None] = mapped_column(Text)  # e.g. conjugate / polysaccharide for ACWY
+    course_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.course.id", ondelete="SET NULL"))
     source: Mapped[str] = mapped_column(Text)
     confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

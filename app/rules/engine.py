@@ -36,6 +36,7 @@ class GivenDose:
     place: str | None = None
     source: str = "clinic"
     product: str | None = None
+    course_id: str | None = None  # set for doses given as part of a course (rabies PEP, travel)
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class CourseInfo:
     type: str
     start_date: date
     active: bool = True
+    id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,7 @@ class ScheduledDose:
 @dataclass
 class Schedule:
     rules_version: str
+    today: date = date.min
     doses: list[ScheduledDose] = field(default_factory=list)
     history: list[GivenDose] = field(default_factory=list)  # given doses with no matching rule (for example adult Td for men)
 
@@ -88,7 +91,8 @@ class Schedule:
         return "up_to_date"
 
     def next_open(self) -> ScheduledDose | None:
-        open_ = [d for d in self.doses if d.status in ("overdue", "due", "due_soon", "upcoming") and d.due_date]
+        open_ = [d for d in self.doses if d.due_date and (d.status in ("overdue", "due", "due_soon")
+                 or (d.status == "upcoming" and d.due_date >= self.today))]
         rank = {"overdue": 0, "due": 1, "due_soon": 2, "upcoming": 3}
         return min(open_, key=lambda d: (rank[d.status], d.due_date), default=None)
 
@@ -100,9 +104,12 @@ def _age_days(dob: date, on: date) -> int:
 def _applies(series: dict, subject: Subject, courses: list[CourseInfo], today: date, has_doses: bool) -> bool:
     rule = series.get("applies", {})
     if rule.get("requires_course"):
-        return any(c.type == series["course"] and c.active for c in courses) or has_doses
+        # Course doses only make sense against a course: without one they are shown as history.
+        return any(c.type == series["course"] for c in courses)
     if "sex" in rule and subject.sex != rule["sex"]:
         return False  # any recorded doses still show, as history
+    if "pregnant" in rule and subject.pregnant != rule["pregnant"]:
+        return False
     age = _age_days(subject.dob, today)
     if age < 0:
         return False
@@ -113,6 +120,12 @@ def _applies(series: dict, subject: Subject, courses: list[CourseInfo], today: d
     if "max_age_days" in rule and age > rule["max_age_days"] and not has_doses:
         return False
     return True
+
+
+def _in_course(g: GivenDose, course: CourseInfo) -> bool:
+    if course.id is not None and g.course_id is not None:
+        return g.course_id == course.id
+    return g.date >= course.start_date
 
 
 def _status(due: date, today: date, window: int, can_still_give: bool) -> str:
@@ -128,33 +141,36 @@ def _status(due: date, today: date, window: int, can_still_give: bool) -> str:
 def compute_schedule(subject: Subject, given: list[GivenDose], courses: list[CourseInfo], today: date,
                      rules: dict | None = None) -> Schedule:
     rules = rules or load_rules()
-    by_key = {(g.vaccine_code, g.dose_no): g for g in given}
-    used: set[tuple[str, int]] = set()
-    out = Schedule(rules_version=rules["version"])
+    used: set[int] = set()  # indexes into `given` that a series consumed
+    out = Schedule(rules_version=rules["version"], today=today)
 
     for series in rules["series"]:
         code = series["vaccine"]
-        series_given = [g for g in given if g.vaccine_code == code]
-        if not _applies(series, subject, courses, today, bool(series_given)):
-            continue
-        window = series.get("due_window_days", 0)
-        esc = series.get("escalate_after_hours", 24)
-        max_age = series.get("applies", {}).get("max_age_days")
         course = None
         if series.get("applies", {}).get("requires_course"):
             matching = sorted((c for c in courses if c.type == series["course"]), key=lambda c: c.start_date)
             course = matching[-1] if matching else None
+        # A course series only counts doses from the current course; earlier courses stay as history.
+        candidates = [(i, g) for i, g in enumerate(given) if g.vaccine_code == code and i not in used
+                      and (course is None or _in_course(g, course))]
+        if not _applies(series, subject, courses, today, bool(candidates)):
+            continue
+        window = series.get("due_window_days", 0)
+        esc = series.get("escalate_after_hours", 24)
+        max_age = series.get("applies", {}).get("max_age_days")
 
         if "recurring_days" in series:
-            out.doses.append(_recurring(series, subject, series_given, today, window, esc))
-            used.update((g.vaccine_code, g.dose_no) for g in series_given)
+            out.doses.append(_recurring(series, subject, [g for _, g in candidates], today, window, esc))
+            used.update(i for i, _ in candidates)
             continue
 
+        by_no = {g.dose_no: (i, g) for i, g in candidates}
         prev_date: date | None = None
         blocked = False
+        block_status = "upcoming"
         for d in series["doses"]:
-            key = (code, d["no"])
-            g = by_key.get(key)
+            hit = by_no.get(d["no"])
+            g = hit[1] if hit else None
             if course is not None and "course_day" in d:
                 due = course.start_date + timedelta(days=d["course_day"])
             else:
@@ -165,10 +181,14 @@ def compute_schedule(subject: Subject, given: list[GivenDose], courses: list[Cou
                                  escalate_after_hours=esc, due_window_days=window, source_rule=series["source"])
             if g:
                 item.status, item.given = "given", g
-                used.add(key)
+                used.add(hit[0])
                 prev_date = g.date
             elif blocked:
-                prev_date = due  # project later doses from the planned date of the open one
+                # Later doses follow the open one: projected if it can still be given, missed if it cannot.
+                item.status = block_status
+                if block_status == "missed":
+                    item.days_overdue = max((today - due).days, 0)
+                prev_date = due
             else:
                 if course is not None and "course_day" in d:
                     can_give = today <= due + timedelta(days=series.get("max_delay_days", 3650))
@@ -178,10 +198,11 @@ def compute_schedule(subject: Subject, given: list[GivenDose], courses: list[Cou
                 if item.status in ("overdue", "missed"):
                     item.days_overdue = (today - due).days
                 blocked = True
+                block_status = "missed" if item.status == "missed" else "upcoming"
                 prev_date = due
             out.doses.append(item)
 
-    out.history = [g for g in given if (g.vaccine_code, g.dose_no) not in used]
+    out.history = [g for i, g in enumerate(given) if i not in used]
     return out
 
 

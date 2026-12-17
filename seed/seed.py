@@ -54,8 +54,9 @@ def person(db: Session, tika_id: str, name_en: str, name_bn: str, dob: date, sex
 
 
 def dose(db: Session, p: Person, code: str, no: int, on: date, place: str, source: str = "clinic",
-         product: str | None = None) -> None:
-    db.add(Dose(person_id=p.id, vaccine_code=code, dose_no=no, date=on, place=place, source=source, product=product))
+         product: str | None = None, course: Course | None = None) -> None:
+    db.add(Dose(person_id=p.id, vaccine_code=code, dose_no=no, date=on, place=place, source=source, product=product,
+                course_id=course.id if course else None))
 
 
 def link(db: Session, a: Person, b: Person, a_to_b: str, b_to_a: str) -> None:
@@ -108,7 +109,7 @@ WARD_NAMES = [
     ("Samira Huda", "সামিরা হুদা", "F"), ("Fahim Bhuiyan", "ফাহিম ভূঁইয়া", "M"), ("Nusaiba Mollik", "নুসাইবা মল্লিক", "F"),
     ("Shirin Akhter", "শিরিন আখতার", "F"), ("Rokeya Begum", "রোকেয়া বেগম", "F"), ("Mizanur Rahman", "মিজানুর রহমান", "M"),
     ("Nasima Khatun", "নাসিমা খাতুন", "F"), ("Jahanara Parvin", "জাহানারা পারভীন", "F"), ("Kamal Uddin", "কামাল উদ্দিন", "M"),
-    ("Lovely Akter", "লাভলী আক্তার", "F"), ("Rashed Mia", "রাশেদ মিয়া", "M"), ("Sumi Das", "সুমি দাস", "F"),
+    ("Lovely Akter", "লাভলী আক্তার", "F"), ("Rehana Mia", "রেহানা মিয়া", "F"), ("Sumi Das", "সুমি দাস", "F"),
     ("Abul Hossain", "আবুল হোসেন", "M"),
 ]
 
@@ -160,9 +161,11 @@ def seed(db: Session) -> dict:
     dose(db, abdul, "FLU", 1, today - timedelta(days=360), "Mugda Ward 7 Clinic")
     dose(db, abdul, "MEN_ACWY", 1, today - timedelta(days=28), "Mugda Ward 7 Clinic", product="conjugate")
     pep_start = today - timedelta(days=6)
-    db.add(Course(person_id=rafi.id, type="rabies_pep", start_date=pep_start, rules_version=RULES_VERSION, facility_id=MCH))
-    dose(db, rafi, "RABIES", 1, pep_start, "Mugda Medical College Hospital")
-    dose(db, rafi, "RABIES", 2, pep_start + timedelta(days=3), "Mugda Medical College Hospital")
+    pep = Course(id=uuid.uuid4(), person_id=rafi.id, type="rabies_pep", start_date=pep_start, rules_version=RULES_VERSION, facility_id=MCH)
+    db.add(pep)
+    db.flush()
+    dose(db, rafi, "RABIES", 1, pep_start, "Mugda Medical College Hospital", course=pep)
+    dose(db, rafi, "RABIES", 2, pep_start + timedelta(days=3), "Mugda Medical College Hospital", course=pep)
     dose(db, nusrat, "HPV", 1, today - timedelta(days=109), "Mugda Ward 7 Clinic")
 
     link(db, rina, karim, "spouse", "spouse")

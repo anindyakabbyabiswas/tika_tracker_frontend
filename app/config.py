@@ -1,7 +1,10 @@
 """Settings, read from environment variables or .env (never committed)."""
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_SECRETS = ("id_hash_salt", "phone_hmac_key", "phone_fernet_key", "jwt_secret")
 
 
 class Settings(BaseSettings):
@@ -10,10 +13,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://localhost/tika_dev"
 
     # Security (NFR-SEC-02, NFR-SEC-05)
-    id_hash_salt: str = "dev-only-salt-change-me"
-    phone_hmac_key: str = "dev-only-hmac-change-me"
-    phone_fernet_key: str = ""  # generate with scripts/gen_keys.py
-    jwt_secret: str = "dev-only-jwt-change-me"
+    # No defaults: generate with scripts/gen_keys.py. Empty or placeholder values stop the app (NFR-SEC-05).
+    id_hash_salt: str = ""
+    phone_hmac_key: str = ""
+    phone_fernet_key: str = ""
+    jwt_secret: str = ""
     jwt_ttl_hours: int = 12
 
     # Demo behaviour
@@ -44,6 +48,14 @@ class Settings(BaseSettings):
 
     # RAG
     rag_relevance_threshold: float = 0.5
+
+    @field_validator(*_SECRETS)
+    @classmethod
+    def _real_secret(cls, v: str, info) -> str:
+        if len(v) < 16 or v.startswith(("dev-only", "change-me")):
+            raise ValueError(f"{info.field_name.upper()} is missing or a placeholder: run scripts/gen_keys.py "
+                             "and put the values in .env (see docs/LOCAL_SETUP.md)")
+        return v
 
 
 @lru_cache

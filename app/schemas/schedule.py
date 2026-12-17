@@ -1,7 +1,7 @@
 """Schedule and dose responses (FR-SCH-01, FR-SCH-04)."""
 from datetime import date
 
-from app.schemas.common import ApiModel, DoseSource, DoseStatus, LocalisedName, PersonStatus
+from app.schemas.common import ApiModel, DoseSource, DoseStatus, LocalisedName, PersonStatus, TikaId
 
 
 class GivenDoseOut(ApiModel):
@@ -32,7 +32,7 @@ class NextDoseOut(ApiModel):
 
 
 class ScheduleOut(ApiModel):
-    tika_id: str
+    tika_id: TikaId
     rules_version: str
     rules_reviewed: bool
     today: date

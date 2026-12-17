@@ -14,9 +14,6 @@ from app.rules.engine import CourseInfo, GivenDose, Schedule, ScheduledDose, Sub
 from app.schemas.common import LocalisedName
 from app.schemas.schedule import GivenDoseOut, NextDoseOut, ScheduleItemOut
 
-_PERSON_STATUS = {"up_to_date": "up_to_date", "due_soon": "due_soon", "due": "due", "overdue": "overdue"}
-
-
 def vaccine_name(code: str) -> LocalisedName:
     v = load_rules()["vaccines"].get(code)
     return LocalisedName(en=v["en"], bn=v["bn"]) if v else LocalisedName(en=code, bn=code)
@@ -28,10 +25,11 @@ def schedules_for(db: Session, people: list[Person], today: date) -> dict[uuid.U
         return {}
     doses: dict[uuid.UUID, list[GivenDose]] = defaultdict(list)
     for d in db.scalars(select(Dose).where(Dose.person_id.in_(ids))):
-        doses[d.person_id].append(GivenDose(d.vaccine_code, d.dose_no, d.date, d.place, d.source, d.product))
+        doses[d.person_id].append(GivenDose(d.vaccine_code, d.dose_no, d.date, d.place, d.source, d.product,
+                                            str(d.course_id) if d.course_id else None))
     courses: dict[uuid.UUID, list[CourseInfo]] = defaultdict(list)
     for c in db.scalars(select(Course).where(Course.person_id.in_(ids))):
-        courses[c.person_id].append(CourseInfo(c.type, c.start_date, c.active))
+        courses[c.person_id].append(CourseInfo(c.type, c.start_date, c.active, str(c.id)))
     return {p.id: compute_schedule(Subject(p.dob, p.sex, p.pregnant), doses[p.id], courses[p.id], today) for p in people}
 
 
@@ -65,4 +63,4 @@ def next_out(s: Schedule) -> NextDoseOut | None:
 
 
 def person_status(s: Schedule) -> str:
-    return _PERSON_STATUS[s.overall]
+    return s.overall

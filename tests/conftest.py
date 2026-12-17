@@ -8,7 +8,7 @@ from cryptography.fernet import Fernet
 TEST_DB = os.environ.get("TIKA_TEST_DB", "tika_test")
 TEST_PORT = os.environ.get("TIKA_TEST_PORT", "5433")
 os.environ["DATABASE_URL"] = f"postgresql+psycopg://localhost:{TEST_PORT}/{TEST_DB}"
-os.environ.update({"ID_HASH_SALT": "test-salt", "PHONE_HMAC_KEY": "test-hmac", "JWT_SECRET": "test-jwt",
+os.environ.update({"ID_HASH_SALT": "test-salt-0123456789", "PHONE_HMAC_KEY": "test-hmac-0123456789", "JWT_SECRET": "test-jwt-0123456789abcdef",
                    "PHONE_FERNET_KEY": Fernet.generate_key().decode(), "DEMO_MODE": "true",
                    "RUN_SCHEDULER": "false", "SMS_PROVIDER": "log", "GEMINI_API_KEY": "", "OPENROUTER_API_KEY": ""})
 

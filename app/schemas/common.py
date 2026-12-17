@@ -14,6 +14,7 @@ DoseStatus = Literal["given", "upcoming", "due_soon", "due", "overdue", "missed"
 PersonStatus = Literal["up_to_date", "due_soon", "due", "overdue"]
 DoseSource = Literal["clinic", "scan", "self_report"]
 AlertRole = Literal["first", "escalation"]
+AccessLevel = Literal["self", "manage", "view", "clinic"]
 
 # How a family member relates to the signed-in person.
 Relation = Literal["self", "husband", "wife", "spouse", "son", "daughter", "child", "father", "mother", "parent",

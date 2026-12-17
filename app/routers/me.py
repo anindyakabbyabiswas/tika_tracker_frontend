@@ -21,6 +21,9 @@ router = APIRouter(prefix="/me", tags=["me"])
 def me(actor: Actor = Depends(current_actor), db: Session = Depends(get_db)):
     acc = actor.account
     person = db.get(Person, acc.person_id) if acc.person_id else None
+    if person:
+        audit(db, actor.label, "me.read", person.tika_id, actor.ip)
+        db.commit()
     return MeOut(role=acc.role, display_name=acc.display_name, clinic_id=acc.clinic_id, agency_id=acc.agency_id,
                  tika_id=person.tika_id if person else None, name_en=person.name_en if person else None,
                  name_bn=person.name_bn if person else None)

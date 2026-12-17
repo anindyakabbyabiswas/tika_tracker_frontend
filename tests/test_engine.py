@@ -137,3 +137,44 @@ def test_hajj_polysaccharide_older_than_3_years_expired():
 
 def test_hajj_dose_less_than_10_days_before_travel_is_late():
     assert check_hajj([GivenDose("MEN_ACWY", 1, date(2027, 5, 5), product="conjugate")], DEPARTS).code == "late"
+
+
+# ---- review fixes: missed series, course-less course doses, repeat courses, pregnancy ----
+
+def test_doses_after_a_missed_dose_are_missed_and_never_the_next_dose():
+    given = [GivenDose("PENTA", 1, date(2017, 4, 15))]
+    s = compute_schedule(Subject(date(2017, 3, 1), "M"), given, [], TODAY)
+    assert status_of(s, "PENTA", 3).status == "missed"
+    assert s.next_open() is None or s.next_open().due_date >= TODAY
+
+
+def test_abandoned_rabies_course_does_not_point_to_past_dates():
+    start = TODAY - timedelta(days=60)
+    s = compute_schedule(Subject(date(2017, 3, 1), "M"), [GivenDose("RABIES", 1, start, course_id="c1")],
+                         [CourseInfo("rabies_pep", start, id="c1")], TODAY)
+    assert {status_of(s, "RABIES", n).status for n in (2, 3, 4)} == {"missed"}
+    assert s.next_open() is None and s.overall == "up_to_date"
+
+
+def test_course_dose_without_a_course_is_history_not_overdue_since_birth():
+    s = compute_schedule(Subject(date(2017, 3, 1), "M"), [GivenDose("RABIES", 1, date(2024, 5, 2), source="scan")], [], TODAY)
+    assert not any(d.vaccine_code == "RABIES" for d in s.doses)
+    assert [h.vaccine_code for h in s.history] == ["RABIES"] and s.overall == "up_to_date"
+
+
+def test_new_rabies_course_does_not_reuse_old_course_doses():
+    old = date(2024, 5, 1)
+    given = [GivenDose("RABIES", n, old + timedelta(days=d), course_id="old") for n, d in ((1, 0), (2, 3), (3, 7), (4, 14))]
+    courses = [CourseInfo("rabies_pep", old, active=False, id="old"), CourseInfo("rabies_pep", TODAY, id="new")]
+    s = compute_schedule(Subject(date(2017, 3, 1), "M"), given, courses, TODAY)
+    assert status_of(s, "RABIES", 1).status == "due"
+    assert len(s.history) == 4  # the old course stays visible as history
+
+
+def test_pregnancy_condition_in_rules_is_applied():
+    rules = {"version": "t", "series": [{
+        "id": "preg_only", "course": "td", "vaccine": "TD", "applies": {"sex": "F", "pregnant": True},
+        "doses": [{"no": 1, "label": "Dose 1", "min_age_days": 0}], "due_window_days": 30, "source": "test"}]}
+    preg = compute_schedule(Subject(date(1998, 1, 1), "F", pregnant=True), [], [], TODAY, rules)
+    not_preg = compute_schedule(Subject(date(1998, 1, 1), "F"), [], [], TODAY, rules)
+    assert len(preg.doses) == 1 and not_preg.doses == []

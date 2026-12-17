@@ -74,4 +74,4 @@ def issue_token(account_id: str, role: str) -> str:
 
 
 def read_token(token: str) -> dict:
-    return jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"])
+    return jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"], options={"require": ["exp", "sub"]})

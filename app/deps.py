@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.security import read_token
 from app.models import Account
 
 _bearer = HTTPBearer(auto_error=False)
@@ -33,18 +34,13 @@ def current_actor(request: Request, creds: HTTPAuthorizationCredentials | None =
     if creds is None:
         raise HTTPException(401, "Sign in required")
     try:
-        claims = jwt.decode(creds.credentials, _secret(), algorithms=["HS256"])
+        claims = read_token(creds.credentials)
         account = db.get(Account, uuid.UUID(claims["sub"]))
     except (jwt.PyJWTError, KeyError, ValueError):
         raise HTTPException(401, "Invalid or expired session")
     if account is None:
         raise HTTPException(401, "Account not found")
     return Actor(account, request.client.host if request.client else None)
-
-
-def _secret() -> str:
-    from app.config import get_settings
-    return get_settings().jwt_secret
 
 
 def require_role(*roles: str):

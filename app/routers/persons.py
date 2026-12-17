@@ -30,7 +30,8 @@ def get_profile(tika_id: str = TikaIdPath, actor: Actor = Depends(current_actor)
         age_days=days, sex=person.sex, area=person.area, status=person_status(s), next=next_out(s),
         doses=items_out(s), access=access.level,
         alert_recipients=[AlertRecipientOut(tika_id=r.person.tika_id, name_en=r.person.name_en,
-                                            name_bn=r.person.name_bn, role=r.role) for r in recipients])
+                                            name_bn=r.person.name_bn, role=r.role)
+                          if access.level != "clinic" else AlertRecipientOut(role=r.role) for r in recipients])
 
 
 @router.get("/{tika_id}/schedule", response_model=ScheduleOut)
