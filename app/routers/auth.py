@@ -3,7 +3,6 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,20 +10,12 @@ from app import clock
 from app.audit import audit
 from app.config import get_settings
 from app.db import get_db
-from app.models import Account, Otp
+from app.models import Account, Otp, Person
+from app.schemas.auth import OtpIn, OtpOut, TokenOut, VerifyIn
 from app.security import hash_code, issue_token, phone_lookup_hash
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 MAX_ATTEMPTS = 5
-
-
-class OtpIn(BaseModel):
-    phone: str
-
-
-class VerifyIn(BaseModel):
-    phone: str
-    code: str
 
 
 def _phone_hash(phone: str) -> str:
@@ -34,7 +25,7 @@ def _phone_hash(phone: str) -> str:
         raise HTTPException(422, str(e))
 
 
-@router.post("/otp")
+@router.post("/otp", response_model=OtpOut)
 def request_otp(body: OtpIn, db: Session = Depends(get_db)):
     s = get_settings()
     ph = _phone_hash(body.phone)
@@ -45,16 +36,16 @@ def request_otp(body: OtpIn, db: Session = Depends(get_db)):
     db.merge(row)
     db.commit()
     # Real SMS delivery of the code is out of scope for the demo (SRS: "simulated in the demo").
-    return {"sent": True, "demo_code": code if s.demo_mode else None}
+    return OtpOut(sent=True, demo_code=code if s.demo_mode else None)
 
 
-@router.post("/verify")
+@router.post("/verify", response_model=TokenOut)
 def verify_otp(body: VerifyIn, db: Session = Depends(get_db)):
     ph = _phone_hash(body.phone)
     row = db.get(Otp, ph)
     if row is None or row.expires_at < clock.now(db) or row.attempts >= MAX_ATTEMPTS:
         raise HTTPException(400, "Code expired. Ask for a new one.")
-    if not secrets.compare_digest(row.code_hash, hash_code(body.code.strip())):
+    if not secrets.compare_digest(row.code_hash, hash_code(body.code)):
         row.attempts += 1
         db.commit()
         raise HTTPException(400, "Wrong code")
@@ -66,8 +57,9 @@ def verify_otp(body: VerifyIn, db: Session = Depends(get_db)):
         account = Account(phone_hash=ph, role="family", display_name="New user")
         db.add(account)
         db.flush()
+    person = db.get(Person, account.person_id) if account.person_id else None
     audit(db, f"{account.role}:{account.id}", "auth.verify")
     db.commit()
-    return {"token": issue_token(str(account.id), account.role), "role": account.role, "new_account": is_new,
-            "person_id": str(account.person_id) if account.person_id else None,
-            "clinic_id": account.clinic_id, "agency_id": account.agency_id}
+    return TokenOut(token=issue_token(str(account.id), account.role), role=account.role, new_account=is_new,
+                    tika_id=person.tika_id if person else None, clinic_id=account.clinic_id,
+                    agency_id=account.agency_id)

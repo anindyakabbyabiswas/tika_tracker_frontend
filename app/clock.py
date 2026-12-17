@@ -12,8 +12,11 @@ _KEY = "clock_offset_minutes"
 
 
 def offset_minutes(db: Session) -> int:
-    row = db.get(AppSetting, _KEY)
-    return int(row.value) if row else 0
+    """Read once per session (one request): several services ask for the time while handling it."""
+    if _KEY not in db.info:
+        row = db.get(AppSetting, _KEY)
+        db.info[_KEY] = int(row.value) if row else 0
+    return db.info[_KEY]
 
 
 def now(db: Session) -> datetime:
@@ -32,6 +35,7 @@ def advance(db: Session, minutes: int) -> datetime:
     else:
         db.add(AppSetting(key=_KEY, value=str(total)))
     db.flush()
+    db.info[_KEY] = total
     return now(db)
 
 
@@ -40,3 +44,4 @@ def reset(db: Session) -> None:
     if row:
         db.delete(row)
     db.flush()
+    db.info[_KEY] = 0

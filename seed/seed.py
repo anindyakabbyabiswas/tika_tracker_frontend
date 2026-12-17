@@ -184,6 +184,8 @@ def seed(db: Session) -> dict:
     for p in (rina, karim, abdul):
         consent(db, p, "family_share", "linked_family")
     consent(db, abdul, "manage", f"person:{rina.tika_id}")
+    for p in (rina, karim, abdul, rafi, nusrat, baby):
+        consent(db, p, "clinic_share", f"clinic:{W7}")  # registered at Ward 7, clinic may see the record
     consent(db, abdul, "agency_status", "agency:baitul-safar")
 
     account(db, PHONES["rina"], "family", "Rina Akter", person_id=rina.id)
