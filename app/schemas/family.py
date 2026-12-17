@@ -1,4 +1,6 @@
 """The signed-in person's household (Family home, Family tree, Family list)."""
+from datetime import date
+
 from app.schemas.common import AccessLevel, ApiModel, PersonStatus, Relation, TikaId
 from app.schemas.person import PersonOut
 from app.schemas.schedule import NextDoseOut
@@ -17,6 +19,7 @@ class FamilyMemberOut(PersonOut):
 
 
 class FamilyOut(ApiModel):
+    today: date  # demo clock's date, for relative labels such as "tomorrow"
     me: TikaId
     members: list[FamilyMemberOut]
     up_to_date: int

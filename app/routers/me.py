@@ -55,5 +55,5 @@ def my_family(actor: Actor = Depends(require_role("family")), db: Session = Depe
     members.sort(key=lambda m: (m.relation != "self", m.generation, m.dob))
     audit(db, actor.label, "family.read", ",".join(m.tika_id for m in members), actor.ip)
     db.commit()
-    return FamilyOut(me=tika[me_id], members=members, total=len(members),
+    return FamilyOut(today=today, me=tika[me_id], members=members, total=len(members),
                      up_to_date=sum(m.status == "up_to_date" for m in members))

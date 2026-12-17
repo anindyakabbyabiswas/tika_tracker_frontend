@@ -31,3 +31,4 @@ class ProfileOut(PersonOut):
     doses: list[ScheduleItemOut]
     alert_recipients: list[AlertRecipientOut]
     access: AccessLevel
+    today: date  # demo clock's date

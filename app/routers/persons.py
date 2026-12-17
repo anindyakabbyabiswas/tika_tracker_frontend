@@ -28,7 +28,7 @@ def get_profile(tika_id: str = TikaIdPath, actor: Actor = Depends(current_actor)
     return ProfileOut(
         tika_id=person.tika_id, name_en=person.name_en, name_bn=person.name_bn, dob=person.dob, age_years=years,
         age_days=days, sex=person.sex, area=person.area, status=person_status(s), next=next_out(s),
-        doses=items_out(s), access=access.level,
+        doses=items_out(s), access=access.level, today=today,
         alert_recipients=[AlertRecipientOut(tika_id=r.person.tika_id, name_en=r.person.name_en,
                                             name_bn=r.person.name_bn, role=r.role)
                           if access.level != "clinic" else AlertRecipientOut(role=r.role) for r in recipients])
