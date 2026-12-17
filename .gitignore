@@ -1,19 +1,5 @@
-# Dependencies
 node_modules/
-
-# Build files
 dist/
 build/
-
-# Environment variables
 .env
-.env.local
-.env.*.local
-
-# Logs
-npm-debug.log*
-yarn-debug.log*
-
-# OS files
-.DS_Store
 AGENTS.MD
