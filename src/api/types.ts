@@ -61,3 +61,9 @@ export type AskOut = {
 }
 export type EmergencyAlertOut = { status: 'sent' | 'already_sent' | 'no_recipient'; notified: AlertCandidate | null }
 export type HandoffOut = { id: string; clinic: string }
+
+// Rabies mode, SMS log, demo clock (UC-3)
+export type Facility = { id: string; name: string; ward: string; services: string[]; hours: string | null; phone: string | null; distance_km: number | null }
+export type PepCourseOut = { tika_id: string; start_date: string; facility: Facility | null; doses: ScheduleItem[]; created: boolean }
+export type SmsOut = { id: string; kind: string; to_name: { en: string; bn: string }; about_name: { en: string; bn: string }; body_en: string; body_bn: string; send_at: string; status: string; channel: string }
+export type ClockOut = { now: string; today: string; offset_minutes: number; sent: number }

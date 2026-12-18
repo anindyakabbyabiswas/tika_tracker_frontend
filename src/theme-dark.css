@@ -380,3 +380,7 @@
 :root[data-theme="dark"] .btn.danger{background:hsl(0,64%,55.5%);color:hsl(0,0%,100.0%);border:1px solid hsl(0,64%,55.5%);box-shadow:0 6px 12px hsla(0,64%,61.5%,0.19)}
 :root[data-theme="dark"] .emergency-alert{background:hsl(214,30%,14.5%);color:hsl(212,30%,86.5%)}
 :root[data-theme="dark"] .emergency-alert svg{color:hsl(0,64%,71.5%)}
+:root[data-theme="dark"] .sms-bubble.urgent{border-left:3px solid hsl(0,64%,55.5%)}
+:root[data-theme="dark"] .demo-clock{border:1px dashed hsl(207,40%,30.0%)}
+:root[data-theme="dark"] .demo-clock p{color:hsl(209,16%,63.4%)}
+:root[data-theme="dark"] .dose-step.late span{background:hsl(0,64%,55.5%);color:hsl(0,0%,100.0%)}
