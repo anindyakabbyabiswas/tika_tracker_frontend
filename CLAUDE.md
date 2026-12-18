@@ -21,6 +21,9 @@ consent-based family links with escalation, Bangla, and basic phones.
   fixed "go to hospital now" message before any AI runs. Never output medicine doses or diagnoses.
 - Never send NID, BRN, phone numbers or full names to external AI APIs.
 - NID/BRN are stored only as salted hashes; phone encrypted at rest; every record read/write audited.
+- Passwords only as salted scrypt hashes; never logged, returned or sent anywhere. One-tap demo sign-in exists only
+  with `DEMO_MODE=true` and only for seed accounts marked demo. Taking over a record needs an OTP-verified phone,
+  never a password alone.
 - **Never auto-merge people.** The duplicate check only asks "Is this the same person?"
 - Clinic-confirmed doses are never overwritten by scanned or self-reported doses.
 - Use **synthetic demo data only**. No real patient data anywhere in the repo.
@@ -40,9 +43,10 @@ consent-based family links with escalation, Bangla, and basic phones.
   the reference ID, never account numbers, card details or wallet PINs.
 
 ## Stack (SRS section 8, with the team's 18 Dec decisions)
-- Frontend: React 18 + Vite + TypeScript. Reuse the Round 1 mockup. **Not Next.js, not shadcn-ui.**
-  Styling is the custom CSS classes in `src/styles.css` (`card`, `btn primary`, `status-tag`, `modal`, ...); reuse them
-  for anything new. Tailwind only for layout helpers, with the colours in `tailwind.config.js`.
+- Frontend: React 18 + Vite + TypeScript. **Not Next.js.** Since 19 Dec: **shadcn/ui** (Radix + Tailwind 3, themed to
+  the palette below, components in `src/components/ui/`) for the five panels, sign-in, account menu and any new UI;
+  existing screens keep the custom CSS classes in `src/styles.css` (`card`, `btn primary`, `status-tag`, ...) and move
+  to shadcn screen by screen. A light revamp, not a redesign: keep each screen's content and flow.
   Translations: keep the existing dictionary in `src/i18n.ts` for the demo (i18next migration after the demo).
 - Backend: Python FastAPI + Pydantic + SQLAlchemy 2. Tests with pytest + httpx.
 - DB: **Supabase cloud** (PostgreSQL + pgvector + full-text search: records, audit and RAG in one DB).
@@ -60,8 +64,10 @@ consent-based family links with escalation, Bangla, and basic phones.
 - Payments (decided 18 Dec): **manual payment with transaction ID** for the demo, because the SSLCOMMERZ sandbox is
   unavailable. No gateway, no IPN, no public tunnel needed. `cloudflared` is installed on the demo Mac for when an
   online gateway (SSLCOMMERZ, then bKash) is added after the demo.
-- Admin login (decided 18 Dec): phone OTP + admin role only for the demo; authenticator-app two-factor login is
-  deferred until after the demo.
+- Sign-in (decided 19 Dec, SRS 3.13): **phone + password** for every account, OTP not required (it remains only to
+  verify a phone before a record takeover). Five panels with their own sign-in page and session: Family, Clinic,
+  Employer, Pilgrimage agency, Admin; a panel accepts only its own role. Demo accounts list with one-tap sign-in in
+  demo mode. Admin two-factor login, password reset by OTP and staff invites come after the demo.
 - Hosting (decided 18 Dec): **local on a Mac** for the demo. API (uvicorn) and frontend (Vite) run on the laptop;
   the database is Supabase cloud (project `tika-tracker`, region ap-south-1 Mumbai); Ollama runs locally for the
   card-header name reader. Any teammate Mac must run the same way with the same `.env` keys:
@@ -85,7 +91,8 @@ Load the matching skills before writing code for each area:
 - Reminders: `job-queues`, `cron-scheduling`. Deploy: `deploy-to-vercel`, `github-actions`.
 - Process: `superpowers:test-driven-development`; before each commit `superpowers:verification-before-completion`
   and `superpowers:requesting-code-review`.
-- Do not use `nextjs-app-router`, `shadcn-ui` or `react-19`: they conflict with the existing mockup and stack.
+- Frontend UI: `shadcn-ui` (Tailwind 3 / React 18 variant). Do not use `nextjs-app-router` or `react-19`: they
+  conflict with the stack.
 
 ## Design
 - Colours: navy #0A2A4F, blue #1B6FD1, green #1FA971 (up to date), light blue #A9D3F5, background #F3F8FC, white cards.
@@ -206,7 +213,7 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
 
 ## Folder layout
 - tika_tracker_frontend/: Round 1 mockup (React + Vite). Build on it; keep the existing screens, components and styling.
-  Replace mock data in src/data/mock.ts with real API calls one screen at a time. Do not redesign the UI.
+  Replace mock data in src/data/mock.ts with real API calls one screen at a time. Light revamp with shadcn only (19 Dec decision); keep each screen's content and flow.
 - tika_tracker_backend/: FastAPI backend (new). Owns the database, rules engine, RAG, reminders.
 - **One monorepo** (since 18 Dec): the root `tika_tracker/` folder is the git repo, holding CLAUDE.md, docs/, backend
   and frontend. Remote: https://github.com/anindyakabbyabiswas/tika_tracker_frontend (to be renamed on GitHub later);

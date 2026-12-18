@@ -21,6 +21,7 @@ This document is the single reference for the team, mentors and judges. It state
 - A Bangla and English assistant that answers vaccine questions from a curated knowledge base (RAG)
 - Clinic dashboard with QR dose confirmation and a ward-level overdue view
 - Digital vaccine card with QR code
+- Accounts with phone + password sign-in and five separate panels (Family, Clinic, Employer, Pilgrimage agency, Admin), section 3.13 (added 19 Dec)
 
 **Added after the competitor review:** campaign alerts and a hand-off from the assistant to a health worker are now Must; six more features are Should or Could (section 3.10). The evidence is in [Tika Tracker — Competitor comparison](https://claude.ai/artifact/Hkez2AQ49T8PH94wKJpT7M).
 
@@ -88,7 +89,7 @@ The demo needs every Must requirement below; 68 requirements across 12 features,
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FR-REG-01 | The system shall register a person with name (Bangla and English), date of birth, sex, and one identifier: NID (adults), birth registration number (children) or a health-worker QR card | Must |
-| FR-REG-02 | The system shall verify the phone number with a one-time password (simulated in the demo) | Must |
+| FR-REG-02 | The system shall verify the phone number with a one-time password (simulated in the demo). Changed 19 Dec: sign-up and sign-in use a password (FR-ACC-01/02), so OTP is no longer needed to open an account; it is still required before an account can take over an existing record (section 4.2) | Should |
 | FR-REG-03 | The system shall store NID and BRN only as salted hashes | Must |
 | FR-REG-04 | Before creating a person, the system shall run the duplicate check (section 4.2) and ask "Is this the same person?" when a match scores above the threshold | Must |
 | FR-REG-05 | The system shall record consent (what is shared, with whom, timestamp) and let the person withdraw it | Must |
@@ -216,6 +217,33 @@ An admin can activate or upgrade any plan directly, with no payment; paying is o
 | FR-BIL-12 | A family or organisation shall request an upgrade from the app ("Request Plus" / "Request plan"); the request lands in the admin queue, where the admin approves it directly (FR-BIL-10) or sends the invoice with manual payment instructions (FR-BIL-03) | Should |
 | FR-BIL-13 | When an admin grant or trial ends, the account returns to the free core (families) or pending payment (organisations); safety features never stop | Must |
 
+### 3.13 Accounts, sign-in and panels (added 19 Dec)
+
+Every user signs in with a **phone number and a password**. The app is split into **five panels**, each with its own
+sign-in page, navigation and session: **Family** (people and households), **Clinic**, **Employer**, **Pilgrimage agency**
+and **Admin**. Because each panel keeps its own session, several accounts can be open side by side in one browser
+(for example Rina in the Family panel and Mugda Ward 7 in the Clinic panel), or one per browser window, which is how
+the demo shows each side of a use case. Basic-phone users never need an account: they only receive SMS and voice.
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-ACC-01 | A person or an organisation contact shall create an account with a Bangladesh mobile number, a display name and a password (at least 8 characters, not all digits, not the phone number); the password is stored only as a salted scrypt hash | Must |
+| FR-ACC-02 | An account shall sign in with phone number + password into the panel that matches its role. A wrong phone or password gets the same message (no hint which one was wrong); after 5 wrong passwords the account is locked for 15 minutes; every sign-in, failure and lock is audited without the password | Must |
+| FR-ACC-03 | Sign out shall end the panel's session on that device and return to the panel's sign-in page; other panels stay signed in. "Sign out of all panels" ends every session on the device | Must |
+| FR-ACC-04 | A panel shall accept only accounts of its role (Family: family; Clinic: clinic; Employer: employer; Pilgrimage agency: agency; Admin: admin) and say which panel to use otherwise. Each panel shows the signed-in account (name, role, organisation) in an account menu | Must |
+| FR-ACC-05 | In the Clinic, Employer and Pilgrimage agency panels a new contact shall create an account and apply for their organisation (FR-ADM-02). The application is linked to that account, which sees only its application status until an admin approves it (FR-ADM-03); on approval the account becomes the organisation's first staff account and the panel opens | Must |
+| FR-ACC-06 | Demo mode only: each sign-in page shall list the seeded synthetic demo accounts for that panel with one-tap sign-in. The list and the one-tap route exist only when `DEMO_MODE=true` and only for accounts the seed marks as demo; production has neither | Must (demo) |
+| FR-ACC-07 | A signed-in account shall change its password (current password required); every session token issued before the change stops working | Should |
+| FR-ACC-08 | Forgotten password reset by OTP to the account's phone (needs a real SMS gateway) | Should (after the demo) |
+| FR-ACC-09 | Admin two-factor sign-in (authenticator app) and a server-side list of active sessions that an admin can revoke | Could (after the demo) |
+| FR-ACC-10 | An organisation admin shall invite more staff accounts to an approved organisation | Could (after the demo) |
+
+Security notes: tokens are short-lived signed JWTs held per panel in the browser; a token names its account and role,
+and every request re-checks the role, organisation approval and the person's consent, so a stolen Family token cannot
+open the Clinic panel. Phone verification by OTP (FR-REG-02) stays available inside the Family panel and is required
+before an account can take over an existing record, because a password account alone does not prove it owns that
+phone number.
+
 ## 4. AI and RAG subsystem
 
 AI does four bounded jobs: reading cards, catching duplicate people, answering questions from trusted sources, and flagging people likely to miss a dose. It never sets a schedule or gives a diagnosis.
@@ -241,7 +269,7 @@ AI does four bounded jobs: reading cards, catching duplicate people, answering q
 - Otherwise score = 0.5 × name similarity + 0.3 × date-of-birth match + 0.2 × parent-name similarity. When neither record has a parent name (most adults), the parent term is dropped and the other two are rescaled over 0.8; otherwise an adult could never reach the threshold
 - Name similarity: Bangla script is transliterated to Latin, common spelling variants are normalised (Md/Mohammad, Akter/Akhter, Hossain/Hussain, …), then Jaro-Winkler; DOB match is 1 for the same date, 0.8 for day and month swapped, 0.5 within 31 days
 - An NID or BRN that is already registered can never be registered a second time; the user is offered a link request instead, which the record's owner (or a child's manager) must accept
-- Claiming a record: when a relative registers an adult, they may add the adult's own mobile number. The adult later signs up for themselves; if the OTP-verified phone, the NID and the date of birth all match a record that no account owns, that record becomes theirs (no copy, no merge; audited as `person.claim`). The relative keeps the access the adult agreed to, and the adult can withdraw it under Manage access
+- Claiming a record: when a relative registers an adult, they may add the adult's own mobile number. The adult later signs up for themselves; if the account's phone has been verified by OTP (FR-REG-02; a password alone is not enough) and the phone, the NID and the date of birth all match a record that no account owns, that record becomes theirs (no copy, no merge; audited as `person.claim`). The relative keeps the access the adult agreed to, and the adult can withdraw it under Manage access
 - Second route, no stored phone needed: the adult signs up with the mobile number registered to their NID in the government phone-to-NID record (SIM registration). After OTP to that number, if the record says the number belongs to the entered NID, and the NID and date of birth match a record no account owns, the record becomes theirs (audited as `person.claim.registry`); the verified number becomes the record's contact number. The demo uses a synthetic hashed stand-in (`tika.demo_sim_registry`, `NID_REGISTRY=demo`); the real government verification service is an open item (12.2)
 - Score ≥ 0.85 asks "Is this the same person?"; the system never merges records on its own
 - Thresholds are tuned on a test set of 200 synthetic name pairs with common Bangla spelling variants (current result: precision 0.97, recall 1.00 at 0.85; `tests/test_duplicate.py`)
@@ -333,7 +361,7 @@ Each person is one row that owns their doses; families are links between people,
 
 **Entities added for section 3.10:** Campaign (vaccine\_code, age\_min, age\_max, area, start, end), Campaign\_Flag (campaign\_id, tika\_id, notified\_at), Handoff (question\_id, clinic\_id, status, answered\_by), Reaction\_Report (dose\_id, symptom, onset, severity, reviewed\_by).
 
-**Entities added for sections 3.11 and 3.12:** Organization (id, type: clinic, employer, agency; name, address, contact, status), Org_Document (org_id, kind, file, uploaded_at), Verification_Decision (org_id, officer_id, decision, reason, at), Admin_User (id, role, two\_factor\_enabled: false in the demo), Plan (code, price, unit, version, active), Subscription (owner: person or organisation, plan_version, state, period_start, period_end, **source: payment, invoice, admin_grant, trial**, granted_by, grant_reason, grant_ends_at), Upgrade_Request (owner, plan_code, status, decided_by), Invoice (subscription_id, quantity, amount, status, pdf), Payment (invoice_id, method: bank_draft, bank_transfer, cheque, mobile_wallet; reference_id unique per method, amount, paid_on, proof_file, status: submitted, verified, rejected; submitted_by, verified_by, reason, verified_at). All in the private `tika` schema.
+**Entities added for sections 3.11 and 3.12:** Organization (id, type: clinic, employer, agency; name, address, contact, status), Org_Document (org_id, kind, file, uploaded_at), Verification_Decision (org_id, officer_id, decision, reason, at), Admin_User (id, role, two\_factor\_enabled: false in the demo), Account additions on 19 Dec (password\_hash, password\_changed\_at, failed\_logins, locked\_until, phone\_verified\_at, org\_id linking organisation staff, is\_demo; role adds `employer`), Plan (code, price, unit, version, active), Subscription (owner: person or organisation, plan_version, state, period_start, period_end, **source: payment, invoice, admin_grant, trial**, granted_by, grant_reason, grant_ends_at), Upgrade_Request (owner, plan_code, status, decided_by), Invoice (subscription_id, quantity, amount, status, pdf), Payment (invoice_id, method: bank_draft, bank_transfer, cheque, mobile_wallet; reference_id unique per method, amount, paid_on, proof_file, status: submitted, verified, rejected; submitted_by, verified_by, reason, verified_at). All in the private `tika` schema.
 
 **Retention:** dose records are kept for life; assistant logs for 12 months; audit logs for 5 years. A person can export all their data or ask for deletion of everything except doses a clinic confirmed, which the clinic keeps under its own record duties.
 
@@ -347,7 +375,10 @@ The web app talks only to the Tika Tracker REST API; the API alone talks to the 
 
 | Screen | Users | Key elements |
 | --- | --- | --- |
-| Register and consent | Family manager, adult | ID type choice, OTP, plain-language consent, duplicate dialog |
+| Panel chooser (landing) | Everyone | Five panel cards: Family, Clinic, Employer, Pilgrimage agency, Admin |
+| Sign in / create account (per panel) | Everyone | Phone + password, create account, in Clinic/Employer/Agency "Apply for your organisation", demo accounts list (demo mode only) |
+| Account menu (per panel) | Everyone signed in | Name, role and organisation, switch account, sign out, sign out of all panels |
+| Register and consent | Family manager, adult | ID type choice, optional phone OTP (required to take over a record), plain-language consent, duplicate dialog |
 | Family home | Family manager | Family tree with status dots, "Up next" list, Animal-bite button |
 | Person profile | All family users | Tika ID, QR, dose timeline, who gets alerts |
 | Card scan review | Family manager | Photo upload, extracted rows with confidence, confirm per row |
@@ -356,13 +387,16 @@ The web app talks only to the Tika Tracker REST API; the API alone talks to the 
 | Clinic dashboard | Clinic staff | QR scan, confirm dose, overdue table, send reminders, weekly chart |
 | Vaccine card | All | Printable card with QR |
 
-The UI follows the pitch deck's look: navy, blue and green on white, Montserrat for Latin text and Noto Sans Bengali for Bangla, a language switch on every screen.
+Panels share one look (revamped lightly on 19 Dec with shadcn/ui components themed to the palette below); each panel has its own header and navigation. The UI follows the pitch deck's look: navy, blue and green on white, Montserrat for Latin text and Noto Sans Bengali for Bangla, a language switch on every screen.
 
 ### 6.2 REST API (main endpoints)
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | /auth/otp, /auth/verify | Phone login |
+| POST | /auth/register, /auth/login, /auth/password | Account with phone + password (FR-ACC-01/02/07) |
+| GET | /auth/me | The signed-in account: name, role, organisation and its status |
+| GET, POST | /auth/demo-accounts, /auth/demo-login | Demo mode only: list and one-tap sign-in of seeded demo accounts (FR-ACC-06) |
+| POST | /auth/otp, /auth/verify | Verify the signed-in account's own phone (FR-REG-02); no longer a way to sign in |
 | POST | /persons | Register; returns duplicate candidates if any |
 | GET | /persons/{tika\_id} | Profile and doses (permission-checked) |
 | POST | /relationships | Create a link or invite |
@@ -423,7 +457,8 @@ The targets below are for the demo build on a single server; production targets 
 | NFR-PERF-04 | Performance | Assistant answer | ≤ 4 s median, ≤ 8 s at the 95th percentile |
 | NFR-SEC-01 | Security | Transport encryption | HTTPS (TLS 1.2+) everywhere |
 | NFR-SEC-02 | Security | Identifier storage | NID and BRN as salted SHA-256 hashes; phone numbers encrypted at rest |
-| NFR-SEC-03 | Security | Access control | Role-based (family, caregiver, clinic, employer, admin) plus per-record permissions |
+| NFR-SEC-03 | Security | Access control | Role-based (family, caregiver, clinic, employer, agency, admin) plus per-record permissions; each panel accepts only its own role |
+| NFR-SEC-06 | Security | Passwords | Salted scrypt hashes only; never logged, returned or sent to any AI; lockout after 5 failures; the shared demo password exists only for synthetic seed accounts |
 | NFR-SEC-04 | Security | Audit | Every read and write of a health record logged, append-only |
 | NFR-SEC-05 | Security | Secrets | API keys only in environment variables, never in the repo |
 | NFR-PRV-01 | Privacy | Consent | No record shared without a recorded consent; withdrawable at any time |
@@ -444,8 +479,9 @@ One FastAPI service holds the business logic, the rules engine and the AI orches
 *Diagram (text version): system architecture*
 
 ```
-Family web app (React+Vite, BN/EN) <-> Tika Tracker API (FastAPI) -> PostgreSQL + pgvector (records, audit, vectors)
-Clinic dashboard (QR, overdue)     <->   - Auth, consent, permissions -> LLM + vision API (answers, card reading)
+Web app, five panels (React+Vite,  <-> Tika Tracker API (FastAPI) -> PostgreSQL + pgvector (records, audit, vectors)
+ BN/EN): Family, Clinic, Employer,       - Auth (phone + password), consent, permissions -> LLM + vision API
+ Pilgrimage agency, Admin                                                        (answers, card reading)
                                          - Rules engine (schedules)    -> SMS / voice gateway (sandbox) -> Basic phones
                                          - RAG assistant, card reader
                                          - Reminder + escalation jobs
@@ -456,7 +492,7 @@ Only the API holds keys to the database, the AI providers and the SMS gateway; c
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Frontend | React 18 + Vite + TypeScript; the Round 1 CSS classes, Tailwind for layout helpers only; a typed Bangla/English dictionary (i18next after the demo) | Reuses the Round 1 mockup; light bundle for cheap phones |
+| Frontend | React 18 + Vite + TypeScript; shadcn/ui components (Radix primitives, Tailwind 3, themed to the palette) for the panels, sign-in, account menu and new UI (decided 19 Dec); the Round 1 CSS classes stay on existing screens and move to shadcn screen by screen; a typed Bangla/English dictionary (i18next after the demo) | Accessible components and consistent panels without rewriting working screens two days before the demo |
 | API | Python FastAPI, Pydantic v2, SQLAlchemy 2 (psycopg 3) | Fast to build, typed, auto-generated API docs |
 | Database | Supabase cloud PostgreSQL 17 + pgvector + full-text search, all tables in a private `tika` schema (not exposed by Supabase's REST API), schema in `supabase/migrations`; tests on a local PostgreSQL 18 + pgvector | Records, audit and RAG in one place |
 | Jobs | APScheduler inside the API process (no Celery or Redis) | Scheduled reminders and escalation |
@@ -496,6 +532,8 @@ At the clinic, staff scan the son's QR, confirm the dose given, and see the ward
 A new clinic applies with its licence. The verification officer reviews the document and approves it **with a 30-day complimentary pilot plan in the same step**: no payment needed (FR-BIL-11). The admin also upgrades Rina's family to Family Plus directly, reason "pilot family" (FR-BIL-10). To show the paid path, a second clinic pays the Tk 2,000 plan by bank draft and enters the draft number in the app; the invoice shows "pending verification"; the finance officer checks it and verifies, and the plan turns Active. Entering the same draft number again is refused. The overview shows granted and paying accounts separately (FR-ADM-02, 03, 07; FR-BIL-01 to 04, 09 to 11, 13).
 
 ### Demo script order (about 5 minutes)
+
+Each use case is shown in its own panel; open the panels needed side by side (separate windows) and sign each one in from its demo accounts list before the demo starts (FR-ACC-06).
 
 1. UC-1 register and duplicate check
 2. UC-2 card scan
@@ -565,6 +603,7 @@ The biggest demo risk is a network or API failure on stage; every AI step theref
 | Bangla text quality | Answers read as unnatural | Team members review all templates and FAQ cards |
 | Scope creep | Must list not finished | Feature freeze on 18 December; Could items only after all Musts pass |
 | Fake or reused payment reference | Plan activated without money received | Finance verifies every manual payment against the bank or wallet record before activation; method + transaction ID unique; amount must match the invoice |
+| Weak or shared passwords | Account taken over | Length and phone checks, lockout after 5 failures, audit of every failure; the shared demo password is for synthetic demo accounts only; OTP reset and two-factor admin login after the demo (FR-ACC-08/09) |
 | Admin grants left running | Lost revenue, unclear status | Every grant has a reason, an optional end date, reminders and an audit entry (FR-ADM-10, FR-BIL-13) |
 
 ### 12.2 Open questions
@@ -575,7 +614,8 @@ The biggest demo risk is a network or API failure on stage; every AI step theref
 - [ ] Which SMS gateway sandbox can send Bangla SMS to Bangladeshi numbers during the demo?
 - [ ] Can a doctor review the knowledge base and rules before 18 December?
 - [x] Payment gateway for the demo? Decided 18 Dec: the SSLCOMMERZ sandbox is unavailable, so payment is manual with a transaction ID verified by finance (FR-BIL-03); a gateway comes later (FR-BIL-08). `cloudflared` is installed for that later IPN URL
-- [x] Two-factor admin login for the demo? Decided 18 Dec: deferred; phone OTP plus admin role for now
+- [x] Two-factor admin login for the demo? Decided 18 Dec: deferred; phone OTP plus admin role for now. Changed 19 Dec: phone + password plus admin role (FR-ACC-02)
+- [x] Sign-in for the demo? Decided 19 Dec: phone + password, OTP not required (kept for phone verification before a record takeover); five separate panels with their own sessions; shadcn/ui for a light revamp (section 3.13)
 - [ ] Does the final-round rulebook add any constraint beyond Round 1 (team presence, code freeze time, judging criteria)?
 
 ### 12.3 Traceability
@@ -587,4 +627,5 @@ The biggest demo risk is a network or API failure on stage; every AI step theref
 | UC-3 Rabies after a dog bite | FR-RAB-01 to 02, FR-REM-01 to 04 | Escalation unit tests, end-to-end run |
 | UC-4 Ask Tika | FR-AST-01 to 06, FR-NEW-03, NFR-PRV-02, NFR-PERF-04, NFR-AVL-01 | Retrieval, faithfulness and safety sets |
 | UC-5 Clinic confirms a dose | FR-CLN-01 to 03, NFR-SEC-03 | API tests, end-to-end run |
+| Accounts and panels | FR-ACC-01 to 06, NFR-SEC-03, NFR-SEC-06 | Sign-up/sign-in/lockout/role-per-panel API tests, apply-then-approve test, Playwright sign-in per panel |
 | UC-6 Admin approves a clinic, with or without payment | FR-ADM-01 to 03, 07; FR-BIL-01 to 04, 09 to 11, 13 | API permission tests, manual-payment verify/reject and transaction-ID reuse tests, end-to-end run |
