@@ -1,0 +1,14 @@
+# Reviewed sources for Ask Tika (SRS 4.3). One entry per file in kb/docs/.
+# A document is ingested only when `reviewer` is filled in (a doctor who checked it).
+# Then run:  .venv/bin/python -m app.rag.ingest
+#
+# documents:
+#   - id: dghs-epi-schedule          # stable id; cited in answers
+#     file: docs/dghs-epi-schedule.md
+#     title: "Expanded Programme on Immunization schedule"
+#     publisher: "DGHS Bangladesh"
+#     url: "https://..."
+#     language: bn                   # bn | en
+#     version_date: 2024-01-01
+#     reviewer: "Dr. ... (BMDC reg ...)"
+documents: []

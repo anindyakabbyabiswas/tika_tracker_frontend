@@ -1,0 +1,175 @@
+# Run Tika Tracker on a Mac (demo setup)
+
+For the 21 Dec demo everything runs on one Mac:
+
+| Part | Where it runs | Port |
+|---|---|---|
+| API (FastAPI, uvicorn) | this Mac | 8000 |
+| Web app (React, Vite) | this Mac | 5173 |
+| Database (Postgres + pgvector) | Supabase cloud, project `tika-tracker`, Mumbai | — |
+| Card-header name reader (Ollama `qwen2.5vl:3b`) | this Mac | 11434 |
+| Test database (only for `pytest`) | this Mac, Postgres 18 | 5433 |
+
+Every teammate's Mac runs the same way, with **the same `.env`**. Steps 1–6 are a one-time setup; step 7 is what you run on demo day.
+
+## 1. Install the tools (Homebrew)
+
+```bash
+brew install python@3.12 node supabase/tap/supabase postgresql@18 pgvector ollama tesseract tesseract-lang
+```
+
+- `postgresql@18` + `pgvector` are only for the test database. pgvector's Homebrew build does not support Postgres 17, so use 18.
+- `tesseract-lang` adds the Bangla (`ben`) data that the name-reader fallback needs.
+
+## 2. Get the code
+
+```bash
+git clone <backend repo URL>  tika_tracker_backend
+git clone <frontend repo URL> tika_tracker_frontend
+```
+
+The two folders are separate git repos; commit and push each one on its own.
+
+## 3. Backend
+
+```bash
+cd tika_tracker_backend
+python3.12 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+### The `.env` file (secrets)
+
+Ask the team lead for the `.env` file and pass it **through a password manager or in person, never through git, chat or email**. Put it at `tika_tracker_backend/.env`, then run `chmod 600 .env`.
+
+> **Use the same four keys as everyone else.** `ID_HASH_SALT`, `PHONE_HMAC_KEY`, `PHONE_FERNET_KEY` and `JWT_SECRET` protect data that is already in the shared cloud database. NIDs are hashed with the salt, and phone numbers are encrypted with the Fernet key. With different keys, sign-in fails, phone numbers cannot be decrypted, and duplicate checks miss existing people. Run `.venv/bin/python -m scripts.gen_keys` only when setting up a **new, empty** database.
+
+What each value is (`.env.example` lists them all):
+
+| Key | Value |
+|---|---|
+| `DATABASE_URL` | Supabase **session pooler** URL, prefixed with `postgresql+psycopg://`. URL-encode the password. |
+| `ID_HASH_SALT`, `PHONE_HMAC_KEY`, `PHONE_FERNET_KEY`, `JWT_SECRET` | The shared keys (see the warning above). The API refuses to start if any of them is empty or shorter than 16 characters. |
+| `DEMO_MODE=true` | Fixed OTP `123456` and the `/docs` page. **Demo only**: any phone number can sign in with the fixed code, so never expose this API to the internet. |
+| `GEMINI_API_KEY` | Google AI Studio key. Used for card reading, answers, query rewriting, re-ranking and embeddings. |
+| `OPENROUTER_API_KEY` | Fallback used when Gemini returns 429 or a 5xx error (`google/gemma-4-31b-it:free`). |
+| `OLLAMA_URL`, `OLLAMA_VISION_MODEL` | Local name reader; the defaults are correct. |
+| `NID_REGISTRY=demo` | Phone-to-NID check used when an adult takes over their record. `demo` reads synthetic hashed pairs from the seed; nothing is sent anywhere. |
+| `SMS_PROVIDER=log` | SMS goes only to the on-screen SMS log. Set it to `twilio` and fill in `TWILIO_*` to send real texts from a trial account. |
+
+Check that it connects:
+
+```bash
+.venv/bin/python -m scripts.check_seed   # prints the demo household and the ward counts
+```
+
+### Supabase CLI (only to change the schema)
+
+The schema lives in `supabase/migrations/*.sql`. To push a new migration:
+
+```bash
+supabase login
+supabase link --project-ref myylwasfzjsiyimunlch
+supabase db push -p "$SUPABASE_DB_PASSWORD"
+```
+
+The cloud database is shared, so only one person pushes migrations, and tells the team first.
+
+### Reset the demo data
+
+`seed/seed.py` **deletes every record** in the shared database (all tables except the audit log and the knowledge base) and reloads the synthetic household and the Mugda Ward 7 patients. Tell the team before you run it.
+
+```bash
+.venv/bin/python -m seed.seed
+```
+
+## 4. Local models
+
+```bash
+brew services start ollama
+ollama pull qwen2.5vl:3b        # about 3 GB, one time
+```
+
+This model reads the child's name from the card header on the Mac, so the name never goes to an external AI API. If Ollama is down, the API falls back to Tesseract (`ben+eng`), and after that to manual entry.
+
+### Check every provider
+
+```bash
+cd tika_tracker_backend && .venv/bin/python -m scripts.check_providers
+```
+
+This prints OK or FAIL for Gemini (answer model and fast model), the embeddings, the OpenRouter fallback, Ollama and Tesseract. It never prints a key. The free OpenRouter model often returns 429 (rate-limited by OpenRouter itself); that only matters if Gemini also fails.
+
+### Ask Tika knowledge base
+
+Ask Tika answers **only** from documents a reviewer has approved. Until some are ingested it replies "please ask your clinic" (and still shows the emergency message for danger signs).
+
+1. Put each reviewed source in `kb/docs/` as `.md`, `.txt` or `.html` (copy the text out of a PDF).
+2. Add an entry for it to `kb/sources.yaml`: id, file, title, url, publisher, language, version date and **reviewer** (files with no reviewer are refused).
+3. Run `.venv/bin/python -m app.rag.ingest`. This writes to the shared Supabase database, so tell the team first. Run it again whenever a file changes; old chunks are retired, not deleted.
+4. Run `.venv/bin/python -m scripts.eval_rag` to check safety routing, recall@5 and latency (see `kb/eval/README.md`).
+
+## 5. Test database (for `pytest` only)
+
+```bash
+initdb -D /opt/homebrew/var/postgresql@18 2>/dev/null || true
+pg_ctl -D /opt/homebrew/var/postgresql@18 -o "-p 5433" -l /opt/homebrew/var/log/postgresql@18-tika.log start
+createdb -p 5433 tika_test
+.venv/bin/pytest -q
+```
+
+The tests rebuild `tika_test` from the migration files and never touch Supabase. Postgres does not restart on its own after a reboot, so run the `pg_ctl ... start` line again.
+
+## 6. Frontend
+
+```bash
+cd ../tika_tracker_frontend
+npm ci
+npx playwright install chromium   # only for the screenshot checks
+```
+
+The web app reads `VITE_API_URL` and defaults to `http://localhost:8000`. To use an API on another machine, create `tika_tracker_frontend/.env.local` with `VITE_API_URL=http://<ip>:8000`, and add that origin to `CORS_ORIGINS` in the backend `.env`.
+
+## 7. Run it (demo day)
+
+Use two terminals:
+
+```bash
+# 1: API
+cd tika_tracker_backend && .venv/bin/uvicorn app.main:app --port 8000
+
+# 2: web app
+cd tika_tracker_frontend && npm run dev
+```
+
+Open <http://localhost:5173>. You are signed in automatically as Rina (demo mode). Switch language with **EN / বাংলা** in the header.
+
+Quick check: <http://localhost:8000/ready> should return `{"status":"ready","database":"connected"}`.
+
+### UC-3 on stage (rabies fast-forward)
+
+Open **Animal bite**, pick Rafi, then in the **Demo clock** card press **Skip to: dose missed** (Rina gets the missed-dose SMS) and **+12 hours** (Karim gets the family alert). Open the SMS log to show both. Press **Reset clock** afterwards: the clock is shared by everyone on the cloud database, and the reset also removes the fast-forwarded messages so the next run sends them again.
+
+The reminder job runs inside the API every minute (`REMINDER_INTERVAL_SECONDS`, `RUN_SCHEDULER=true`). With `SMS_PROVIDER=log` (default) messages only appear in the SMS log; `twilio` also sends them (trial accounts: verified numbers only).
+
+### If something fails on stage
+
+| Symptom | Cause / fix |
+|---|---|
+| Yellow "Offline: showing sample data" bar | The API is not running, or it cannot reach Supabase. Check terminal 1 and `/ready`. The screens still work with sample data. |
+| API exits with "…must be set… see docs/LOCAL_SETUP.md" | `.env` is missing, or a secret key in it is empty. |
+| Slow pages (~0.5 s) | Normal: each request makes several round trips to Mumbai. |
+| Card name not pre-filled | Ollama is not running (`brew services start ollama`). Type the name instead. |
+| Gemini errors | The OpenRouter fallback takes over; if both fail, the cached answers and the seeded scan result are used. |
+| Ask Tika says "not available right now" | Both Gemini and OpenRouter failed. Questions asked earlier still get their saved (cached) answer; the emergency message and call buttons always work, because they need no AI. |
+| Emergency SMS not received | In the demo, SMS goes only to the on-screen SMS log (reminders table); no real phone gets it. |
+
+## Demo accounts (synthetic data)
+
+| Role | Phone | OTP |
+|---|---|---|
+| Family (Rina) | 01700000001 | 123456 |
+| Family (Karim) | 01700000002 | 123456 |
+| Clinic, Mugda Ward 7 | 01700000100 | 123456 |
+| Agency, Baitul Safar | 01700000200 | 123456 |
+| Admin | 01700000300 | 123456 |
