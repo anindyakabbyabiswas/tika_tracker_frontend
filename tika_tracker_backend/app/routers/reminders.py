@@ -12,7 +12,7 @@ from app.audit import audit
 from app.config import get_settings
 from app.db import get_db
 from app.deps import Actor, require_role
-from app.models import Person, Reminder
+from app.models import Dose, Person, Reminder
 from app.schemas.common import LocalisedName
 from app.schemas.rabies import AdvanceIn, ClockOut, SmsOut
 from app.services.permissions import visible_owner_ids
@@ -65,9 +65,18 @@ def advance_clock(body: AdvanceIn, actor: Actor = Depends(require_role("family")
 @router.post("/demo/reset-clock", response_model=ClockOut, dependencies=[Depends(_demo_only)])
 def reset_clock(actor: Actor = Depends(require_role("family")), db: Session = Depends(get_db)):
     """Back to real time. Messages "sent" at a fast-forwarded time are removed, so a rehearsal can run again (their
-    dedupe keys would otherwise stop the same SMS on stage). Only those: real messages are kept."""
+    dedupe keys would otherwise stop the same SMS on stage). Only those: real messages are kept. Doses dated after
+    the real today go too: saving a dose refuses future dates, so these were confirmed during the fast-forward (the
+    UC-5 rehearsal) and would otherwise stay "given" in the next run."""
     db.execute(delete(Reminder).where(Reminder.send_at > datetime.now(timezone.utc) + timedelta(minutes=1)))
+    future = db.execute(select(Dose.id, Person.tika_id).join(Person, Person.id == Dose.person_id)
+                        .where(Dose.date > datetime.now(clock.DHAKA).date())).all()
+    for _, tika_id in future:
+        audit(db, actor.label, "demo.clock_reset.dose_removed", tika_id, actor.ip)
+    if future:
+        db.execute(delete(Dose).where(Dose.id.in_([i for i, _ in future])))
+    removed = len(future)
     clock.reset(db)
-    audit(db, actor.label, "demo.clock_reset", None, actor.ip)
+    audit(db, actor.label, f"demo.clock_reset:doses_removed={removed}", None, actor.ip)
     db.commit()
     return _clock_out(db)

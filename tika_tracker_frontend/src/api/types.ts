@@ -67,3 +67,17 @@ export type Facility = { id: string; name: string; ward: string; services: strin
 export type PepCourseOut = { tika_id: string; start_date: string; facility: Facility | null; doses: ScheduleItem[]; created: boolean }
 export type SmsOut = { id: string; kind: string; to_name: { en: string; bn: string }; about_name: { en: string; bn: string }; body_en: string; body_bn: string; send_at: string; status: string; channel: string }
 export type ClockOut = { now: string; today: string; offset_minutes: number; sent: number }
+
+// Clinic dashboard and hand-off queue (UC-5)
+export type OverdueRow = {
+  tika_id: string; name: LocalisedName; age_years: number; vaccine_code: string; vaccine: LocalisedName; dose_no: number
+  label: string; due_date: string; days_overdue: number; phone_masked: string | null; linked_family: boolean
+}
+export type ClinicOverview = {
+  clinic: { id: string; name: string; ward: string; today: string }
+  overdue_children: number; overdue_adults: number; adults_due_week: number; confirmed_today: number; open_handoffs: number
+  rows: OverdueRow[]
+}
+export type NudgeOut = { people: number; sms: number; no_contact: number; skipped: number }
+export type HandoffRow = { id: string; tika_id: string | null; name: LocalisedName | null; question: string; status: string; answer: string | null; created_at: string }
+export type HandoffAnswerOut = { id: string; status: string; sms: number }

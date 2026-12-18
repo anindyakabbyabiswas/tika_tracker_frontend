@@ -65,7 +65,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const go = (next: string, remember = true) => { const valid = next as Screen; if (valid === screen) return; if (remember) trail.current.push(screen); setScreen(valid); location.hash = valid }
   const back = (fallback: Screen) => () => go(trail.current.pop() ?? fallback, false)
-  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800) }
+  const toastTimer = useRef(0)
+  // Each toast gets its full 2.8 s: a newer one cancels the older one's timer.
+  const notify = (message: string) => { setToast(message); clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(''), 2800) }
   const showProfile = (p: Person) => { setSelected(p); go('profile-person') }
 
   useEffect(() => { const sync = () => setScreen(fromHash()); window.addEventListener('hashchange', sync); return () => window.removeEventListener('hashchange', sync) }, [])

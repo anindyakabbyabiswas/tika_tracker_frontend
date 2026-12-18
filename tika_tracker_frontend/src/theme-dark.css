@@ -384,3 +384,10 @@
 :root[data-theme="dark"] .demo-clock{border:1px dashed hsl(207,40%,30.0%)}
 :root[data-theme="dark"] .demo-clock p{color:hsl(209,16%,63.4%)}
 :root[data-theme="dark"] .dose-step.late span{background:hsl(0,64%,55.5%);color:hsl(0,0%,100.0%)}
+:root[data-theme="dark"] .qr-video{background:hsl(212,78%,29.5%)}
+:root[data-theme="dark"] .qr-video span{color:hsl(208,66%,88.6%)}
+:root[data-theme="dark"] .handoff-row{border-top:1px solid hsl(206,24%,24.0%)}
+:root[data-theme="dark"] .handoff-q{color:hsl(212,77%,62.3%)}
+:root[data-theme="dark"] .handoff-q b{color:hsl(212,30%,86.5%)}
+:root[data-theme="dark"] .handoff-q small{color:hsl(207,22%,54.0%)}
+:root[data-theme="dark"] .handoff-answer{color:hsl(154,55%,49.3%)}

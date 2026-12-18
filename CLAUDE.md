@@ -138,7 +138,7 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   {asker}", max one per record per 10 min, logged to the reminders table + audit. Knowledge base is empty until
   reviewed docs are listed in `kb/sources.yaml` and `python -m app.rag.ingest` runs (writes to the shared cloud DB).
   Checks: `python -m scripts.check_providers`, `python -m scripts.eval_rag` (safety 20/20 on 18 Dec).
-- Frontend on live API, EN + বাংলা: Home, Family, Profile, Digital card, Register (UC-1), Manage access (consent), Scan (UC-2), Ask Tika (UC-4), Rabies + SMS log (UC-3).
+- Frontend on live API, EN + বাংলা: Home, Family, Profile, Digital card, Register (UC-1), Manage access (consent), Scan (UC-2), Ask Tika (UC-4), Rabies + SMS log (UC-3), Clinic dashboard (UC-5).
   Strings live in `src/i18n.ts` (`bn` is typed against `en`; a missing Bangla string fails the build). Bangla needs a
   native-speaker review before the demo.
 - Organisations (step 0 of UC-6) done: `tika.organization` (+ `org_document`, `verification_decision`); clinic/agency
@@ -155,8 +155,15 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   The demo clock is shared by everyone using the cloud DB: reset it after each rehearsal.
   SMS provider `log` (default) or `twilio` (`app/services/sms.py`). One cycle at a time across processes (Postgres
   advisory lock); each message row is committed before it is sent, so a failure never resends; the cycle is audited.
-- Next: UC-5 clinic (incl. hand-off queue, gated by `require_org_approved`), then UC-6 admin + billing, agency portal,
-  campaign/PWA.
+- UC-5 clinic done (`app/routers/clinic.py`, all routes `require_org_approved("clinic")`): `GET /clinics/{id}/overdue`
+  (own clinic only, else 404; people registered there AND consenting `clinic_share`; most days overdue first; KPIs;
+  each row shown audited), `POST /reminders/send` (one overdue nudge per person per day; ids no longer on the
+  list are skipped), `GET /clinics/{id}/handoffs`, `POST /handoffs/{id}/answer` (SMS only to the person who asked; 409 when already answered or no phone).
+  A clinic `POST /doses` texts the family "dose confirmed". QR holds only the Tika ID: the screen scans it with the
+  browser's BarcodeDetector (Chrome) or takes a typed ID, plus a "sample card (Rafi)" button for stage.
+  Stage order: UC-3 fast-forward -> UC-5 (Rafi is in the list, confirm -> list drops by one) -> then **Reset clock**,
+  which also deletes doses dated after the real today so the rehearsal repeats.
+- Next: UC-6 admin + billing, then agency portal, campaign/PWA.
 - Admin panel + billing MVP is now **Must** (UC-6, SRS 3.11 and 3.12; build after UC-3 and UC-5, about one day):
   admin roles (super admin, verification officer, finance officer, content reviewer), phone OTP login (two-factor deferred);
   `POST /orgs/apply` + verification queue with approve (optionally `{plan, mode: complimentary | trial, days}`),

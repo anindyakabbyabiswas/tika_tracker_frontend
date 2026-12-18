@@ -70,6 +70,11 @@ def _queue(db: Session, kind: str, p: Person, to: Person, d, place: str | None, 
     en, bn = texts(kind, p, d.vaccine_code, d.dose_no, d.due_date, place, helper)
     r = Reminder(person_id=p.id, recipient_id=to.id, channel="sms", kind=kind, vaccine_code=d.vaccine_code,
                  dose_no=d.dose_no, due_date=d.due_date, send_at=now, body_en=en, body_bn=bn, dedupe_key=key)
+    return send_once(db, r)
+
+
+def send_once(db: Session, r: Reminder) -> bool:
+    """Insert the message (unique dedupe_key) and commit it before sending, so it is never sent twice."""
     try:
         with db.begin_nested():
             db.add(r)
@@ -87,7 +92,8 @@ def _recipients(db: Session, people: list[Person], today: date, now: datetime) -
     by_id = {p.id: p for p in people}
     out = {p.id: ([Recipient(p, "first")] if age_years(p.dob, today) >= ADULT_AGE else []) for p in people}
     viewers = {}
-    rows = db.scalars(select(Permission).where(Permission.alert_role.in_(("first", "escalation")))
+    rows = db.scalars(select(Permission).where(Permission.alert_role.in_(("first", "escalation")),
+                                               Permission.owner_id.in_(list(by_id)))
                       .order_by(case((Permission.alert_role == "first", 0), else_=1), Permission.created_at)).all()
     need = {r.viewer_id for r in rows} - by_id.keys()
     if need:
@@ -155,3 +161,54 @@ def _cycle(db: Session) -> int:
                 helper = first[0] if first else None
                 sent += sum(_queue(db, "escalation", p, to, d, place, helper, now) for to in escal if to.id not in {f.id for f in first})
     return sent
+
+
+# ---------- messages started by clinic staff ----------
+
+def contacts_for(db: Session, people: list[Person], today: date, now: datetime) -> dict:
+    """Who a clinic message about each record goes to: the record's "first" recipients; if nobody is linked (most
+    ward patients), the phone on the record itself (the guardian's for a child). One batch for the whole list."""
+    rec = _recipients(db, people, today, now)
+    out = {}
+    for p in people:
+        firsts = [r.person for r in rec[p.id] if r.role == "first"]
+        out[p.id] = firsts or ([p] if p.phone_enc else [])
+    return out
+
+
+def contacts(db: Session, p: Person) -> list[Person]:
+    return contacts_for(db, [p], clock.today(db), clock.now(db))[p.id]
+
+
+def send_nudge(db: Session, p: Person, d, clinic_name: str, to_list: list[Person], today: date, now: datetime) -> int:
+    """FR-CLN-03: an overdue reminder sent by clinic staff. At most one per dose per recipient per day."""
+    v = vaccine_name(d.vaccine_code)
+    en = f"Tika Tracker: {_first(p.name_en)}'s {v.en} dose {d.dose_no} is overdue. Please come to {clinic_name}."
+    bn = f"টিকা ট্র্যাকার: {_first(p.name_bn)}-এর {v.bn} {_bn(d.dose_no)} নম্বর ডোজ বাকি। অনুগ্রহ করে {clinic_name}-এ আসুন।"
+    sent = 0
+    for to in to_list:
+        sent += send_once(db, Reminder(person_id=p.id, recipient_id=to.id, channel="sms", kind="clinic_nudge",
+                                       vaccine_code=d.vaccine_code, dose_no=d.dose_no, due_date=d.due_date, send_at=now,
+                                       body_en=en, body_bn=bn, dedupe_key=f"clinic_nudge:{p.id}:{d.vaccine_code}:{d.dose_no}:{today}:{to.id}"))
+    return sent
+
+
+def send_confirmed(db: Session, p: Person, code: str, dose_no: int, on: date, clinic_name: str) -> int:
+    v = vaccine_name(code)
+    en = f"Tika Tracker: {_first(p.name_en)}'s {v.en} dose {dose_no} was given at {clinic_name} and is saved to the record."
+    bn = f"টিকা ট্র্যাকার: {_first(p.name_bn)}-এর {v.bn} {_bn(dose_no)} নম্বর ডোজ {clinic_name}-এ দেওয়া হয়েছে এবং রেকর্ডে সংরক্ষিত।"
+    now = clock.now(db)
+    return sum(send_once(db, Reminder(person_id=p.id, recipient_id=to.id, channel="sms", kind="confirmed", vaccine_code=code,
+                                      dose_no=dose_no, due_date=on, send_at=now, body_en=en, body_bn=bn,
+                                      dedupe_key=f"confirmed:{p.id}:{code}:{dose_no}:{on}:{to.id}"))
+               for to in contacts(db, p))
+
+
+def send_handoff_answer(db: Session, p: Person | None, to_list: list[Person], handoff_id, answer: str, clinic_name: str) -> int:
+    """The answer goes only to the people the caller chose (the asker), never to everyone linked to the record."""
+    en = f"Tika Tracker: a health worker at {clinic_name} answered your question: {answer}"
+    bn = f"টিকা ট্র্যাকার: {clinic_name}-এর একজন স্বাস্থ্যকর্মী আপনার প্রশ্নের উত্তর দিয়েছেন: {answer}"
+    now = clock.now(db)
+    return sum(send_once(db, Reminder(person_id=(p or to).id, recipient_id=to.id, channel="sms", kind="handoff_answer",
+                                      send_at=now, body_en=en, body_bn=bn, dedupe_key=f"handoff_answer:{handoff_id}:{to.id}"))
+               for to in to_list)

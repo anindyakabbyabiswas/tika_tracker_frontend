@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionLocal, engine
-from app.routers import assistant, auth, consents, doses, me, persons, rabies, registration, relationships, reminders, scans
+from app.routers import assistant, auth, clinic, consents, doses, me, persons, rabies, registration, relationships, reminders, scans
 
 log = logging.getLogger("tika")
 settings = get_settings()
@@ -80,6 +80,7 @@ app.include_router(scans.router)
 app.include_router(doses.router)
 app.include_router(assistant.router)
 app.include_router(rabies.router)
+app.include_router(clinic.router)
 app.include_router(reminders.router)
 
 
