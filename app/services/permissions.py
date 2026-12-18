@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.deps import Actor
-from app.models import Consent, Permission, Person
+from app.models import Consent, Organization, Permission, Person
 
 ADULT_AGE = 18
 
@@ -60,6 +60,18 @@ def has_consent(db: Session, person_id: uuid.UUID, scope: str, granted_to: str) 
                      .limit(1)) is not None
 
 
+def org_approved(db: Session, account) -> bool:
+    """Clinic and agency staff act only for an organisation an admin has approved (SRS 3.11, FR-ADM-03).
+    Suspension takes effect at once because this is checked on every request."""
+    if account.role == "clinic" and account.clinic_id:
+        cond = Organization.clinic_id == account.clinic_id
+    elif account.role == "agency" and account.agency_id:
+        cond = Organization.agency_id == account.agency_id
+    else:
+        return False
+    return db.scalar(select(Organization.status).where(cond)) == "approved"
+
+
 def access_for(db: Session, actor: Actor, person: Person) -> Access:
     acc = actor.account
     if acc.role == "family":
@@ -72,7 +84,7 @@ def access_for(db: Session, actor: Actor, person: Person) -> Access:
             return Access(perm.level)
         return NONE
     if acc.role == "clinic":
-        if acc.clinic_id and person.clinic_id == acc.clinic_id and has_consent(db, person.id, "clinic_share", f"clinic:{acc.clinic_id}"):
+        if org_approved(db, acc) and person.clinic_id == acc.clinic_id and has_consent(db, person.id, "clinic_share", f"clinic:{acc.clinic_id}"):
             return Access("clinic")
         return NONE
     return NONE

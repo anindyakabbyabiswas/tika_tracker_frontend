@@ -49,3 +49,14 @@ def require_role(*roles: str):
             raise HTTPException(403, "Not allowed for this role")
         return actor
     return check
+
+
+def require_org_approved(*roles: str):
+    """Clinic/agency/employer routes: the right role AND an organisation an admin has approved (FR-ADM-03).
+    Checked on every request, so a suspension blocks access at once."""
+    def check(actor: Actor = Depends(require_role(*roles)), db: Session = Depends(get_db)) -> Actor:
+        from app.services.permissions import org_approved  # permissions imports this module
+        if not org_approved(db, actor.account):
+            raise HTTPException(403, "Your organisation is not approved yet")
+        return actor
+    return check

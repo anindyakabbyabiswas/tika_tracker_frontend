@@ -12,12 +12,12 @@ import random
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app import clock
 from app.db import SessionLocal
-from app.models import (Account, Agency, DemoSimRegistry, Campaign, Clinic, Consent, Course, Dose, Permission, Person, Relationship,
+from app.models import (Account, Agency, DemoSimRegistry, Campaign, Clinic, Consent, Course, Dose, Organization, Permission, Person, Relationship,
                         TravelGroup, TravelMember)
 from app.rules.engine import CourseInfo, GivenDose, Subject, compute_schedule, load_rules
 from app.security import encrypt_phone, hash_identifier, phone_lookup_hash
@@ -31,7 +31,7 @@ PHONES = {"rina": "01700000001", "karim": "01700000002", "abdul": "01700000003",
           "clinic": "01700000100", "agency": "01700000200", "admin": "01700000300"}
 
 # Tables wiped on reseed. audit_log is append-only and kept; kb_* and assistant_log are kept too.
-WIPE = ["demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
+WIPE = ["verification_decision", "org_document", "organization", "demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
         "consent", "permission", "relationship", "otp", "account", "person", "agency", "clinic", "app_setting"]
 
 
@@ -120,6 +120,28 @@ OVERDUE = [("MR", 1, 30), ("PENTA", 3, 24), ("MR", 2, 19), ("PENTA", 2, 16), ("O
            ("MR", 1, 17), ("PENTA", 2, 29), ("FIPV", 1, 23), ("MR", 2, 61)]
 
 
+
+def seed_organizations(db: Session) -> int:
+    """Adds the demo organisations that are missing (by name); never deletes. Safe to run on the shared cloud DB:
+    python -m seed.seed --orgs-only"""
+    # Organisations (SRS 3.11). Approved: the demo clinic and agency, and a second clinic with no plan yet (UC-6
+    # paid path). Pending: a new clinic application for the UC-6 approve-with-pilot step. Synthetic details.
+    rows = [
+        Organization(type="clinic", name="Mugda Ward 7 Clinic", address="Mugda, Dhaka", contact_name="Ward 7 EPI lead",
+                     contact_phone_enc=encrypt_phone("01700000101"), licence_no="SAMPLE-FAC-0007", status="approved", clinic_id=W7),
+        Organization(type="clinic", name="Mugda General Hospital", address="Mugda, Dhaka", contact_name="Hospital administrator",
+                     contact_phone_enc=encrypt_phone("01700000102"), licence_no="SAMPLE-FAC-0006", status="approved", clinic_id="mugda-gen"),
+        Organization(type="agency", name="Baitul Safar Hajj & Umrah", address="Paltan, Dhaka", contact_name="Agency manager",
+                     contact_phone_enc=encrypt_phone("01700000201"), licence_no="SAMPLE-HAJJ-0101", status="approved", agency_id="baitul-safar"),
+        Organization(type="clinic", name="Kamalapur Community Clinic", address="Kamalapur, Dhaka", contact_name="Clinic in-charge",
+                     contact_phone_enc=encrypt_phone("01700000103"), licence_no="SAMPLE-FAC-0031", status="pending"),
+    ]
+    have = set(db.scalars(select(Organization.name)).all())
+    new = [o for o in rows if o.name not in have]
+    db.add_all(new)
+    db.flush()
+    return len(new)
+
 def seed(db: Session) -> dict:
     random.seed(21)  # same data every run
     db.execute(text("truncate " + ", ".join(f"tika.{t}" for t in WIPE) + " cascade"))
@@ -138,6 +160,7 @@ def seed(db: Session) -> dict:
     ])
     db.add(Agency(id="baitul-safar", name="Baitul Safar Hajj & Umrah", licence="Sample licence · Dhaka"))
     db.flush()
+    seed_organizations(db)
 
     # ---------------- Rina's household ----------------
     rina = person(db, "TT-2048-0312", "Rina Akter", "রিনা আক্তার", years_ago(today, 32, 40), "F",
@@ -270,5 +293,10 @@ def seed(db: Session) -> dict:
 
 
 if __name__ == "__main__":
+    import sys
     with SessionLocal() as session:
-        print(seed(session))
+        if "--orgs-only" in sys.argv:  # adds missing demo organisations, wipes nothing
+            print({"organizations_added": seed_organizations(session)})
+            session.commit()
+        else:
+            print(seed(session))
