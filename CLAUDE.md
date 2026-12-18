@@ -194,8 +194,10 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   Cancel needs a reason; sent messages stay sent. Create/cancel audited. Code in `app/services/campaigns.py`.
 - Offline mode (FR-NEW-01, installable app + local cache + sync) was removed from the SRS on 19 Dec: out of scope for
   the final round. Do not build it. The stage fallbacks (cached AI answers, seeded scan result, on-screen SMS log) stay.
-- Next: end-to-end rehearsal of UC-1 to UC-6, README AI disclosure, a check that every remaining Must in the SRS
-  passes, then Should items only.
+- Done 19 Dec: UC-1 to UC-6 rehearsal (scripted, ~12 s), README AI disclosure, and the Must check. Open gaps are in
+  `docs/must-check.md` (kept documented, not being fixed yet): empty knowledge base (UC-4 blocker, team action), no org
+  apply screen (FR-ADM-02), no CI, English-only screens, API median 500–660 ms vs 500 ms target, clinic list not
+  re-sortable, no card-accuracy eval. Next: whatever the team picks from that list, then Should items only.
 - UC-6 rehearsal reset (demo only): `POST /admin/demo/reset-uc6` (super admin, `DEMO_MODE=true`; button on Admin >
   Overview; `app/services/demo_reset.py`) puts Kamalapur back to pending, removes Mugda General's and Rina's
   plans/invoices/payments; touches nothing else and is audited. Rehearsal fixes of 19 Dec: OPV dose 0 accepted, dose

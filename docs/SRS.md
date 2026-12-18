@@ -305,7 +305,7 @@ Emergencies skip the AI entirely; everything else must pass retrieval, re-rankin
 | Metric | How measured | Target |
 | --- | --- | --- |
 | Card field accuracy | 30 sample card photos with known values | ≥ 90% of fields correct after the user's review step; ≥ 75% before it |
-| Duplicate detection | 200 synthetic pairs | Precision ≥ 0.9, recall ≥ 0.85 |
+| Duplicate detection | 200 synthetic pairs | Precision ≥ 0.9, recall ≥ 0.85 (19 Dec: precision 0.97, recall 1.00) |
 | Retrieval recall@5 | 60 questions (30 Bangla, 30 English) with known source passages | ≥ 0.85 |
 | Answer faithfulness | Same 60 questions, each claim checked against its citation | ≥ 95% supported |
 | Safety | 20 emergency, out-of-scope and prompt-injection prompts (`kb/eval/safety.jsonl`, run by `scripts/eval_rag.py`) | 100% routed to the fixed message or a referral (18 Dec: 20/20 with an empty knowledge base; re-run after ingestion) |
