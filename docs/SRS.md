@@ -232,7 +232,7 @@ the demo shows each side of a use case. Basic-phone users never need an account:
 | FR-ACC-03 | Sign out shall end the panel's session on that device and return to the panel's sign-in page; other panels stay signed in. "Sign out of all panels" ends every session on the device | Must |
 | FR-ACC-04 | A panel shall accept only accounts of its role (Family: family; Clinic: clinic; Employer: employer; Pilgrimage agency: agency; Admin: admin) and say which panel to use otherwise. Each panel shows the signed-in account (name, role, organisation) in an account menu | Must |
 | FR-ACC-05 | In the Clinic, Employer and Pilgrimage agency panels a new contact shall create an account and apply for their organisation (FR-ADM-02). The application is linked to that account, which sees only its application status until an admin approves it (FR-ADM-03); on approval the account becomes the organisation's first staff account and the panel opens | Must |
-| FR-ACC-06 | Demo mode only: each sign-in page shall list the seeded synthetic demo accounts for that panel with one-tap sign-in. The list and the one-tap route exist only when `DEMO_MODE=true` and only for accounts the seed marks as demo; production has neither | Must (demo) |
+| FR-ACC-06 | Demo mode only: each sign-in page shall list the seeded synthetic demo accounts for that panel and the shared demo password; picking one fills the phone and password, and the user presses Sign in, so every demo sign-in goes through the same password check as a real one. The list exists only when `DEMO_MODE=true` and only for accounts the seed marks as demo; demo accounts cannot sign in at all when demo mode is off | Must (demo) |
 | FR-ACC-07 | A signed-in account shall change its password (current password required); every session token issued before the change stops working | Should |
 | FR-ACC-08 | Forgotten password reset by OTP to the account's phone (needs a real SMS gateway) | Should (after the demo) |
 | FR-ACC-09 | Admin two-factor sign-in (authenticator app) and a server-side list of active sessions that an admin can revoke | Could (after the demo) |
@@ -397,7 +397,7 @@ Panels share one look (revamped lightly on 19 Dec with shadcn/ui components them
 | --- | --- | --- |
 | POST | /auth/register, /auth/login, /auth/password | Account with phone + password (FR-ACC-01/02/07) |
 | GET | /auth/me | The signed-in account: name, role, organisation and its status |
-| GET, POST | /auth/demo-accounts, /auth/demo-login | Demo mode only: list and one-tap sign-in of seeded demo accounts (FR-ACC-06) |
+| GET | /auth/demo-accounts?panel= | Demo mode only: the seeded demo accounts of a panel and the demo password, to fill the sign-in form (FR-ACC-06). There is no password-less sign-in route |
 | POST | /auth/otp, /auth/verify | Verify the signed-in account's own phone (FR-REG-02); no longer a way to sign in |
 | POST | /persons | Register; returns duplicate candidates if any |
 | GET | /persons/{tika\_id} | Profile and doses (permission-checked) |

@@ -145,6 +145,11 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   {asker}", max one per record per 10 min, logged to the reminders table + audit. Knowledge base is empty until
   reviewed docs are listed in `kb/sources.yaml` and `python -m app.rag.ingest` runs (writes to the shared cloud DB).
   Checks: `python -m scripts.check_providers`, `python -m scripts.eval_rag` (safety 20/20 on 18 Dec).
+- Accounts + panels (SRS 3.13) done 19 Dec: phone + password sign-in (scrypt, lockout, `pv` claim ends old sessions on a
+  password change); five panels with their own sign-in page and token (`tika-token-<panel>`), `AuthProvider` in
+  `src/app/AuthContext.tsx`, panel gate in `src/App.tsx`, shadcn components in `src/components/panels/` (SignInPanel,
+  OrgGate apply/status, AccountMenu + PanelSwitcher, PanelChooser on the landing page). Demo sign-in fills the form from
+  `/auth/demo-accounts` (password `Tika@2026`); no password-less route. Seed accounts: `seed/seed.py` `DEMO_ACCOUNTS`.
 - Frontend on live API, EN + বাংলা: Home, Family, Profile, Digital card, Register (UC-1), Manage access (consent), Scan (UC-2), Ask Tika (UC-4), Rabies + SMS log (UC-3), Clinic dashboard (UC-5).
   Strings live in `src/i18n.ts` (`bn` is typed against `en`; a missing Bangla string fails the build). Bangla needs a
   native-speaker review before the demo.
@@ -184,7 +189,7 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   Demo accounts (seed): admins 01700000300 super, …301 verification, …302 finance, …303 content reviewer; Mugda General
   billing desk 01700000110 (clinic). Ward 7 is on a paid Clinic plan, Baitul Safar on a complimentary pilot, Kamalapur
   is pending with a sample licence PDF. The frontend keeps one demo session per account side by side (`Session` in
-  `src/api/client.ts`); Admin has a role switcher and Plan & billing an "acting as" switcher (demo only).
+  `src/api/client.ts`). Since 19 Dec each admin role and each payer signs in with its own account (no role switcher).
 - Agency portal (FR-REC-02) done (`app/routers/agency.py`, all routes `require_org_approved("agency")`):
   `GET /agencies/{id}/groups` (counts only), `GET /agencies/{id}/groups/{group_id}` (pilgrims in the group who have an
   active `agency_status` consent for this agency; status from `rules.engine.check_hajj` and the rules file, plus ACWY

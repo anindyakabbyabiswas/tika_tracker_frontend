@@ -193,3 +193,6 @@ table{min-width:0}.clinic-table th:nth-child(2),.clinic-table td:nth-child(2),.c
 .campaign-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap}
 @media (max-width:720px){.campaign-form{grid-template-columns:1fr}}
 .campaign-form .field-label{margin:0}.campaign-table td small{display:block;font-size:10.5px;color:#9aa7b0;margin-top:4px}
+/* SRS 3.13 header: panel switcher + account menu need the room on a 360 px phone. */
+.brand span:last-child{white-space:nowrap}
+@media (max-width:480px){.topbar{padding:0 12px}.topbar .header-right{gap:8px}.brand>span:last-child{display:none}}

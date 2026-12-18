@@ -6,11 +6,6 @@ import { api, ApiError, type Session } from '../api/client'
 import type { BillingMe, InvoiceOut, PayMethod, PlanOut, SubState, SubscriptionOut } from '../api/types'
 import { t, type Dictionary, type Language } from '../i18n'
 
-/** Demo payers (synthetic seed accounts). Mugda General is the clinic that pays by bank draft in UC-6. */
-const PAYERS: { session: Session; name: string }[] = [
-  { session: 'clinic2', name: 'Mugda General Hospital' }, { session: 'clinic', name: 'Mugda Ward 7 Clinic' },
-  { session: 'agency', name: 'Baitul Safar Hajj & Umrah' }, { session: 'family', name: 'Rina Akter · family' },
-]
 const METHODS: PayMethod[] = ['bank_draft', 'bank_transfer', 'cheque', 'mobile_wallet']
 
 export const stateTag: Record<SubState, string> = { active: 'good', trial: 'today', pending_payment: 'soon', past_due: 'late', suspended: 'late', cancelled: '' }
@@ -29,11 +24,12 @@ export function PlanBadge({ sub }: { sub: SubscriptionOut }) {
     <small>{d.subSource[sub.source]}{sub.grant_reason ? ` · ${d.grantReason[sub.grant_reason]}` : ''}{ends ? ` · ${t(d.billS.until, { date: dateText(ends, lang) }, lang)}` : ''}</small></span>
 }
 
-/** FR-BIL-03 payer side: see the plan, ask for an invoice, pay outside the app, then submit the reference ID. */
-export function BillingScreen() {
+/** FR-BIL-03 payer side: see the plan, ask for an invoice, pay outside the app, then submit the reference ID.
+ *  The payer is whoever is signed in to this panel (SRS 3.13). */
+export function BillingScreen({ panel }: { panel: Session }) {
   const { d, lang, notify } = useApp()
   const s = d.billS
-  const [who, setWho] = useState<Session>('clinic2')
+  const who = panel
   const [me, setMe] = useState<BillingMe | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -56,8 +52,7 @@ export function BillingScreen() {
   const live = me?.plan && me.plan.state !== 'pending_payment' ? me.plan : null
 
   return <main className="content clinic-content">
-    <div className="clinic-top"><div><div className="eyebrow">{s.eyebrow}</div><h1>{s.title}</h1><p>{s.subtitle}</p></div>
-      <label className="acting-as"><span>{s.actingAs}</span><select className="input" value={who} onChange={e => setWho(e.target.value as Session)}>{PAYERS.map(p => <option key={p.session} value={p.session}>{p.name}</option>)}</select></label></div>
+    <div className="clinic-top"><div><div className="eyebrow">{s.eyebrow}</div><h1>{s.title}</h1><p>{s.subtitle}</p></div></div>
     {failed && <div className="review-warning offline" role="status"><WifiOff size={16}/> {s.loadFailed} <button className="link-button" onClick={load}>{s.retry}</button></div>}
     {me && <div className="billing-grid">
       <div className="billing-main">

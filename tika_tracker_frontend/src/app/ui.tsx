@@ -2,8 +2,16 @@ import type { Baby } from 'lucide-react'
 import type { Person } from '../data/mock'
 import { Card } from '../components/Shell'
 
-export type Screen = 'landing' | 'register' | 'home' | 'family' | 'profile-person' | 'rabies' | 'scan' | 'ask' | 'reminders' | 'adult' | 'clinic' | 'digital' | 'alerts' | 'profile' | 'employer' | 'agency' | 'billing' | 'admin'
-export const screens: Screen[] = ['landing', 'register', 'home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'clinic', 'digital', 'alerts', 'profile', 'employer', 'agency', 'billing', 'admin']
+export type Screen = 'landing' | 'register' | 'home' | 'family' | 'profile-person' | 'rabies' | 'scan' | 'ask' | 'reminders' | 'adult' | 'clinic' | 'digital' | 'alerts' | 'profile' | 'employer' | 'agency' | 'admin'
+  | 'clinic-billing' | 'employer-billing' | 'agency-billing'
+export const screens: Screen[] = ['landing', 'register', 'home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'clinic', 'digital', 'alerts', 'profile', 'employer', 'agency', 'admin', 'clinic-billing', 'employer-billing', 'agency-billing']
+/** SRS 3.13: every screen except the landing page belongs to one panel, which has its own sign-in. */
+export type PanelId = 'family' | 'clinic' | 'employer' | 'agency' | 'admin'
+export const panelOf = (s: Screen): PanelId | null =>
+  s === 'landing' ? null : s === 'clinic' || s === 'clinic-billing' ? 'clinic' : s === 'employer' || s === 'employer-billing' ? 'employer'
+    : s === 'agency' || s === 'agency-billing' ? 'agency' : s === 'admin' ? 'admin' : 'family'
+/** The first screen of each panel. */
+export const panelHome: Record<PanelId, Screen> = { family: 'home', clinic: 'clinic', employer: 'employer', agency: 'agency', admin: 'admin' }
 /** CSS classes from the Round 1 styles: .today is blue, .soon is amber. Colours follow CLAUDE.md:
  *  green = up to date, blue = due soon, amber = due today, red = overdue / missed. */
 export const statusClass: Record<Person['status'], string> = { up_to_date: 'good', due_soon: 'today', due: 'soon', overdue: 'late' }

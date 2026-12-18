@@ -3,7 +3,7 @@ export type DoseStatus = 'given' | 'upcoming' | 'due_soon' | 'due' | 'overdue' |
 export type PersonStatus = 'up_to_date' | 'due_soon' | 'due' | 'overdue'
 export type DoseSource = 'clinic' | 'scan' | 'self_report'
 export type AccessLevel = 'self' | 'manage' | 'view' | 'clinic'
-export type Role = 'family' | 'clinic' | 'agency' | 'admin'
+export type Role = 'family' | 'clinic' | 'employer' | 'agency' | 'admin'
 export type Relation = 'self' | 'husband' | 'wife' | 'spouse' | 'son' | 'daughter' | 'child' | 'father' | 'mother' | 'parent'
   | 'father_in_law' | 'mother_in_law' | 'parent_in_law' | 'brother' | 'sister' | 'sibling' | 'cared_for' | 'caregiver' | 'linked'
 
@@ -29,7 +29,14 @@ export type FamilyMember = PersonOut & {
 }
 export type FamilyOut = { today: string; me: string; members: FamilyMember[]; up_to_date: number; total: number }
 export type MeOut = { role: Role; display_name: string; tika_id: string | null; name_en: string | null; name_bn: string | null; clinic_id: string | null; agency_id: string | null }
-export type TokenOut = { token: string; role: Role; new_account: boolean; tika_id: string | null; clinic_id: string | null; agency_id: string | null }
+export type TokenOut = { token: string; role: Role }
+/** GET /auth/me (SRS 3.13). */
+export type MeAccount = {
+  display_name: string; role: Role; phone_masked: string | null; phone_verified: boolean; tika_id: string | null
+  clinic_id: string | null; agency_id: string | null; admin_role: AdminRole | null
+  org: { id: string; type: 'clinic' | 'employer' | 'agency'; name: string; status: OrgStatus } | null; created_at: string
+}
+export type DemoAccounts = { password: string; accounts: { phone: string; display_name: string; role: Role; detail: string | null }[] }
 
 export type NewRelation = 'self' | 'child' | 'spouse' | 'parent' | 'sibling' | 'cared_for'
 export type RegisterIn = {

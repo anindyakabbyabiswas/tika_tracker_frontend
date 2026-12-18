@@ -121,7 +121,7 @@ export function AgencyScreen() {
           {s.how.map((x, i) => <div className="policy-row" key={x}><span className="step-num">{num(i + 1, lang)}</span><span><b>{x}</b></span></div>)}</Card>
         <Card className="policy-card"><div className="eyebrow">{s.planEyebrow}</div>
           {plan?.plan ? <PlanBadge sub={plan.plan}/> : <p className="muted-copy">{s.planNone}</p>}
-          <button className="link-button" onClick={() => go('billing')}>{s.planLink}</button></Card>
+          <button className="link-button" onClick={() => go('agency-billing')}>{s.planLink}</button></Card>
       </div>
     </div>}
     {cert && group && <Modal onClose={() => setCert(null)}>

@@ -1,0 +1,49 @@
+/* shadcn/ui design tokens, themed to the Tika Tracker palette (CLAUDE.md "Design"). Light by default; dark follows
+   the app's existing [data-theme="dark"] switch. Existing screens keep styles.css; shadcn components use these. */
+:root {
+  --background: 206 64% 97%;          /* #F3F8FC */
+  --foreground: 212 78% 17%;          /* navy #0A2A4F */
+  --card: 0 0% 100%;
+  --card-foreground: 212 78% 17%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 212 78% 17%;
+  --primary: 213 77% 46%;             /* blue #1B6FD1 */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 207 79% 93%;           /* light blue tint of #A9D3F5 */
+  --secondary-foreground: 212 78% 17%;
+  --muted: 207 50% 95%;
+  --muted-foreground: 213 22% 40%;
+  --accent: 207 79% 93%;
+  --accent-foreground: 212 78% 17%;
+  --destructive: 0 64% 55%;           /* red #D64545 */
+  --destructive-foreground: 0 0% 100%;
+  --success: 155 69% 39%;             /* green #1FA971 */
+  --success-foreground: 0 0% 100%;
+  --border: 207 45% 87%;
+  --input: 207 45% 82%;
+  --ring: 213 77% 46%;
+  --radius: 0.85rem;
+}
+:root[data-theme="dark"] {
+  --background: 214 36% 9.5%;
+  --foreground: 212 30% 87%;
+  --card: 214 33% 13%;
+  --card-foreground: 212 30% 87%;
+  --popover: 214 33% 13%;
+  --popover-foreground: 212 30% 87%;
+  --primary: 209 82% 62%;
+  --primary-foreground: 214 36% 9.5%;
+  --secondary: 213 30% 20%;
+  --secondary-foreground: 212 30% 87%;
+  --muted: 213 30% 17%;
+  --muted-foreground: 212 18% 65%;
+  --accent: 213 30% 20%;
+  --accent-foreground: 212 30% 87%;
+  --destructive: 0 62% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 155 55% 45%;
+  --success-foreground: 214 36% 9.5%;
+  --border: 213 25% 24%;
+  --input: 213 25% 28%;
+  --ring: 209 82% 62%;
+}

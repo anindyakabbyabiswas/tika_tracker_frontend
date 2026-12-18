@@ -1,32 +1,29 @@
-/** The only way the app talks to the backend (SRS 6.2). No secrets here: the API holds every key. */
-import type { Role, TokenOut } from './types'
+/** The only way the app talks to the backend (SRS 6.2). No secrets here: the API holds every key.
+ *  Sign-in (SRS 3.13): each of the five panels keeps its own session, so several real accounts can be signed in
+ *  side by side (for example Rina in the Family panel and Mugda Ward 7 in the Clinic panel). */
+import type { DemoAccounts, MeAccount, Role, TokenOut } from './types'
 
 export const API_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8000'
-const DEMO_AUTOLOGIN = (import.meta.env.VITE_DEMO_AUTOLOGIN ?? 'true') === 'true'
 
-/** A signed-in session. Besides one per role, the demo keeps a few extra ones side by side: the second clinic (the
- *  one that pays in UC-6) and each admin role, so the presenter can switch without signing out. */
-export type Session = Role | 'clinic2' | 'admin_verify' | 'admin_finance' | 'admin_content'
-
-/** Synthetic demo accounts from the backend seed (seed/seed.py). Demo mode only. */
-const DEMO_PHONES: Record<Session, string> = {
-  family: '01700000001', clinic: '01700000100', agency: '01700000200', admin: '01700000300',
-  clinic2: '01700000110', admin_verify: '01700000301', admin_finance: '01700000302', admin_content: '01700000303',
-}
+/** A panel = a signed-in session. Each panel accepts only accounts of the same role (FR-ACC-04). */
+export type Panel = Role
+export type Session = Panel
+export const PANELS: Panel[] = ['family', 'clinic', 'employer', 'agency', 'admin']
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
 
-const tokenKey = (session: Session) => `tika-token-${session}`
-export const getToken = (role: Session) => { try { return localStorage.getItem(tokenKey(role)) } catch { return null } }
-export const setToken = (role: Session, token: string | null) => {
-  try { if (token) localStorage.setItem(tokenKey(role), token); else localStorage.removeItem(tokenKey(role)) } catch { /* storage unavailable */ }
+const tokenKey = (panel: Panel) => `tika-token-${panel}`
+export const getToken = (panel: Panel) => { try { return localStorage.getItem(tokenKey(panel)) } catch { return null } }
+export const setToken = (panel: Panel, token: string | null) => {
+  try { if (token) localStorage.setItem(tokenKey(panel), token); else localStorage.removeItem(tokenKey(panel)) } catch { /* storage unavailable */ }
+  window.dispatchEvent(new CustomEvent('tika:session', { detail: panel }))
 }
 
-async function send(path: string, init: RequestInit & { role?: Session } = {}): Promise<Response> {
-  const { role, headers, ...rest } = init
-  const token = role ? getToken(role) : null
+async function send(path: string, init: RequestInit & { panel?: Panel } = {}): Promise<Response> {
+  const { panel, headers, ...rest } = init
+  const token = panel ? getToken(panel) : null
   let res: Response
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -39,6 +36,8 @@ async function send(path: string, init: RequestInit & { role?: Session } = {}): 
     throw new ApiError(0, 'Cannot reach the Tika Tracker server')
   }
   if (!res.ok) {
+    // An expired or revoked session: this panel signs out and shows its sign-in page again.
+    if (res.status === 401 && panel && token && getToken(panel) === token) setToken(panel, null)   // never drop a newer token
     const body = await res.json().catch(() => ({}))
     // FastAPI sends a string, or for 422 a list of field errors: show the first one in plain words.
     const first = Array.isArray(body.detail) ? body.detail[0]?.msg : undefined
@@ -48,55 +47,47 @@ async function send(path: string, init: RequestInit & { role?: Session } = {}): 
   return res
 }
 
-async function request<T>(path: string, init: RequestInit & { role?: Session } = {}): Promise<T> {
-  return (await send(path, init)).json() as Promise<T>
-}
-
-/** Sign in with the demo OTP (FR-REG-02 is simulated in the demo). */
-export async function signIn(phone: string, code: string, session?: Session): Promise<TokenOut> {
-  const t = await request<TokenOut>('/auth/verify', { method: 'POST', body: JSON.stringify({ phone, code }) })
-  setToken(session ?? t.role, t.token)
-  return t
-}
-
-export async function requestOtp(phone: string): Promise<{ sent: boolean; demo_code: string | null }> {
-  return request('/auth/otp', { method: 'POST', body: JSON.stringify({ phone }) })
-}
-
-const signingIn = new Map<Session, Promise<void>>()
-/** One sign-in per role at a time: screens that load together share it. */
-function demoSignIn(role: Session): Promise<void> {
-  let p = signingIn.get(role)
-  if (!p) { p = doDemoSignIn(role).finally(() => signingIn.delete(role)); signingIn.set(role, p) }
-  return p
-}
-
-async function doDemoSignIn(role: Session): Promise<void> {
-  const phone = DEMO_PHONES[role]
-  const otp = await requestOtp(phone).catch(e => { if (e instanceof ApiError && e.status === 429) return { demo_code: '123456' }; throw e })
-  await signIn(phone, otp.demo_code ?? '123456', role)
-}
-
-/** GET/POST as a role. With demo auto-login on, a missing or expired session signs in again once. */
-async function withSession(role: Session, path: string, init: RequestInit): Promise<Response> {
-  if (!getToken(role) && DEMO_AUTOLOGIN) await demoSignIn(role)
-  try {
-    return await send(path, { ...init, role })
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401 && DEMO_AUTOLOGIN) {
-      setToken(role, null)
-      await demoSignIn(role)
-      return send(path, { ...init, role })
-    }
-    throw e
-  }
-}
-
-export async function api<T>(role: Session, path: string, init: RequestInit = {}): Promise<T> {
-  return (await withSession(role, path, init)).json() as Promise<T>
+/** GET/POST as the account signed in to a panel. */
+export async function api<T>(panel: Panel, path: string, init: RequestInit = {}): Promise<T> {
+  return (await send(path, { ...init, panel })).json() as Promise<T>
 }
 
 /** A file behind the API (licence document, payment slip), as a blob for an object URL. */
-export async function apiBlob(role: Session, path: string): Promise<Blob> {
-  return (await withSession(role, path, {})).blob()
+export async function apiBlob(panel: Panel, path: string): Promise<Blob> {
+  return (await send(path, { panel })).blob()
+}
+
+// ---------- accounts (FR-ACC-01..07) ----------
+
+export async function signIn(panel: Panel, phone: string, password: string): Promise<void> {
+  const t = await (await send('/auth/login', { method: 'POST', body: JSON.stringify({ phone, password, panel }) })).json() as TokenOut
+  setToken(panel, t.token)
+}
+
+export async function createAccount(panel: Exclude<Panel, 'admin'>, phone: string, password: string, displayName: string): Promise<void> {
+  const t = await (await send('/auth/register', { method: 'POST', body: JSON.stringify({ phone, password, display_name: displayName, role: panel }) })).json() as TokenOut
+  setToken(panel, t.token)
+}
+
+export async function changePassword(panel: Panel, current: string, next: string): Promise<void> {
+  const t = await api<TokenOut>(panel, '/auth/password', { method: 'POST', body: JSON.stringify({ current_password: current, new_password: next }) })
+  setToken(panel, t.token)
+}
+
+export const signOut = (panel: Panel) => setToken(panel, null)
+export const signOutAll = () => PANELS.forEach(p => { if (getToken(p)) setToken(p, null) })
+
+export const whoAmI = (panel: Panel) => api<MeAccount>(panel, '/auth/me')
+
+/** Demo mode only (FR-ACC-06): seeded synthetic accounts for a panel. 404 when the API is not in demo mode. */
+export async function demoAccounts(panel: Panel): Promise<DemoAccounts | null> {
+  try { return await (await send(`/auth/demo-accounts?panel=${panel}`)).json() as DemoAccounts } catch { return null }
+}
+
+/** FR-REG-02: verify the signed-in family account's own phone (needed before taking over a record). */
+export async function requestOtp(): Promise<{ sent: boolean; demo_code: string | null }> {
+  return api('family', '/auth/otp', { method: 'POST' })
+}
+export async function verifyPhone(code: string): Promise<{ phone_verified: boolean }> {
+  return api('family', '/auth/verify', { method: 'POST', body: JSON.stringify({ code }) })
 }

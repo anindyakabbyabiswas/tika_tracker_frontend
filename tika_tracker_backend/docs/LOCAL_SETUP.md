@@ -143,7 +143,23 @@ cd tika_tracker_backend && .venv/bin/uvicorn app.main:app --port 8000
 cd tika_tracker_frontend && npm run dev
 ```
 
-Open <http://localhost:5173>. You are signed in automatically as Rina (demo mode). Switch language with **EN / বাংলা** in the header.
+Open <http://localhost:5173> and pick a panel (Family, Clinic, Employer, Pilgrimage agency, Admin). Each panel has its
+own sign-in page and session, so several accounts stay open side by side; the **Panels** menu in the header shows who is
+signed in where, and the avatar menu has change password, switch account, sign out and sign out of all panels. In demo
+mode the sign-in page lists that panel's demo accounts: press one to fill the phone and password (`Tika@2026`), then
+**Sign in**. Switch language with **EN / বাংলা** in the header.
+
+| Panel | Demo accounts (phone) |
+|---|---|
+| Family | Rina 01700000001, Karim 01700000002 |
+| Clinic | Mugda Ward 7 care team 01700000100, Mugda General billing desk 01700000110, Kamalapur in-charge 01700000120 (application pending until UC-6 approves it) |
+| Employer | Shapla Knitwear HR 01700000500 (sample data) |
+| Pilgrimage agency | Baitul Safar staff (listed on the sign-in page) |
+| Admin | super 01700000300, verification 01700000301, finance 01700000302, content reviewer 01700000303 |
+
+A new account can be made from any sign-in page except Admin. A new family account first adds its own record; a new
+clinic, employer or agency account sees an application form (licence upload) and then a status page until an admin
+approves it. Five wrong passwords lock an account for 15 minutes; **Reset clock** unlocks the demo accounts.
 
 Quick check: <http://localhost:8000/ready> should return `{"status":"ready","database":"connected"}`.
 
@@ -153,7 +169,7 @@ Open **Animal bite**, pick Rafi, then in the **Demo clock** card press **Skip to
 
 ### UC-5 on stage (clinic, right after UC-3)
 
-Open **Partner portals → Clinic**. Rafi is now in the overdue list (rabies dose 3). Press **Scan patient QR** and hold
+Open the **Clinic** panel (Mugda Ward 7 care team). Rafi is now in the overdue list (rabies dose 3). Press **Scan patient QR** and hold
 Rafi's digital card (family app → Rafi → Digital card) to the laptop camera (Chrome), or press **Use sample card (Rafi)**
 or type `TT-2017-0834`. Check the dose and date, then **Confirm dose given**: the list drops by one, "Doses confirmed
 today" goes up, and Rina's SMS log shows "dose confirmed". **Send reminders to all** texts every family left on the
@@ -165,23 +181,24 @@ The reminder job runs inside the API every minute (`REMINDER_INTERVAL_SECONDS`, 
 
 ### UC-6 on stage (admin approves, grants, verifies a payment)
 
-Open **Partner portals → Admin**. The overview shows 1 pending verification. Switch the role to **Verification
-officer** → **Organisations** → Kamalapur Community Clinic → **Open licence document** (sample PDF) → keep
+Open the **Admin** panel, signed in as the verification officer (01700000301). The overview shows 1 pending
+verification. → **Organisations** → Kamalapur Community Clinic → **Open licence document** (sample PDF) → keep
 "Complimentary (free) · Clinic, 30 days" → **Approve**: the clinic is approved and on a 30-day pilot in one step.
-Switch to **Finance officer** → **People** → search `TT-2048-0312` → **Upgrade to Family Plus** → reason Pilot →
-**Grant plan**. Then open **Plan & billing** (acting as Mugda General Hospital) → **Get Clinic** → method Bank draft,
-reference e.g. `PO 552901`, amount 2000 → **Submit payment** ("pending verification"). Back in **Admin** as Finance
+In a second window sign in to Admin as the finance officer (01700000302), or switch account → **People** → search `TT-2048-0312` → **Upgrade to Family Plus** → reason Pilot →
+**Grant plan**. Then, in the **Clinic** panel signed in as Mugda General billing desk (01700000110), open **Plan & billing** → **Get Clinic** → method Bank draft,
+reference e.g. `PO 552901`, amount 2000 → **Submit payment** ("pending verification"). Back in **Admin** as the finance
 officer → **Payments** → the row shows "matches invoice" → **Verify**: Mugda General's plan is Active, and the
 overview shows paying and granted accounts separately. Entering the same draft number again (even as `PO-552901`) is refused; a number the finance officer rejected can be
 submitted again after correcting it.
 
-To repeat the rehearsal without wiping anything else, use **Demo: reset UC-6** on the super admin's Overview
+After the approval, the Kamalapur in-charge (01700000120) can press **Check again** and their clinic panel opens.
+To repeat the rehearsal without wiping anything else, use **Demo: reset UC-6** on the super admin's Overview (01700000300)
 (`POST /admin/demo/reset-uc6`, only when `DEMO_MODE=true`); a full reset of the demo state is `python -m seed.seed` (wipes the shared cloud data: tell the team first). New
 installs that already have data: `python -m seed.seed --orgs-only` adds the plans, admin roles and billing demo rows.
 
 ### Pilgrimage agency portal
 
-**Partner portals → Pilgrimage agency** (Baitul Safar). The Umrah group shows first (it departs first); open **Hajj
+Open the **Pilgrimage agency** panel (Baitul Safar staff). The Umrah group shows first (it departs first); open **Hajj
 2027 · Group A**: 7 of 8 pilgrims shared their status (Selina did not, so she is only counted). The status comes from
 the rules engine: Golam, Fatema and Abdul are ready, Rahima's polysaccharide dose and Anwar's 2022 conjugate dose have
 lapsed, Hasina and Nurul have no dose. **Remind 4 not ready** sends SMS to each pilgrim's alert contacts (see the SMS
@@ -190,7 +207,7 @@ cloud seed gets them from `python -m seed.seed --orgs-only`, which wipes nothing
 
 ### Campaign alert (FR-NEW-02)
 
-**Admin** → switch role to **Content reviewer (doctor)** → **Campaigns**. Fill in titles in English and Bangla, vaccine
+**Admin** panel signed in as the content reviewer (doctor, 01700000303) → **Campaigns**. Fill in titles in English and Bangla, vaccine
 MR, area Mugda Ward 7, age 9 months to 15 years, dates two to four days ahead: the form shows "N people eligible · N
 can be reached by SMS". **Create and send alerts** flags them and sends one SMS per parent or caregiver (Rina gets one
 SMS naming Rafi and Nusrat); open her **SMS log** in the family app to show it. Outside 08:00–21:00 the SMS wait for the

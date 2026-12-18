@@ -1,9 +1,9 @@
-import { Bell, HeartPulse, House, UsersRound, ScanLine, CircleUserRound, ArrowLeft, Stethoscope, ArrowRight, Moon, Sun } from 'lucide-react'
+import { Bell, HeartPulse, House, UsersRound, ScanLine, CircleUserRound, ArrowLeft, Moon, Sun, LayoutDashboard, CreditCard } from 'lucide-react'
+import { AccountMenu, PanelSwitcher } from './panels/AccountMenu'
+import type { PanelId } from '../app/ui'
 import type { ReactNode } from 'react'
 import type { Language } from '../i18n'
 import { dictionary } from '../i18n'
-
-type Mode = 'landing' | 'family' | 'clinic'
 
 const navItems = (lang: Language) => {
   const d = dictionary[lang]
@@ -20,28 +20,32 @@ const navItems = (lang: Language) => {
 export const tabFor = (page: string) =>
   ({ 'profile-person': 'family', adult: 'family', digital: 'family', rabies: 'home', reminders: 'home' } as Record<string, string>)[page] ?? page
 
-export function Header({ theme, toggleTheme, lang, setLang, onHome, mode, page, navigate, alertCount = 0 }: {
-  theme: 'light' | 'dark'; toggleTheme: () => void; lang: Language; setLang: (v: Language) => void; onHome: () => void; mode: Mode; page: string; navigate: (v: string) => void; alertCount?: number
+export function Header({ theme, toggleTheme, lang, setLang, onHome, panel, familyNav, orgNav, page, navigate, alertCount = 0 }: {
+  theme: 'light' | 'dark'; toggleTheme: () => void; lang: Language; setLang: (v: Language) => void; onHome: () => void
+  panel: PanelId | null; familyNav: boolean; orgNav: boolean; page: string; navigate: (v: string) => void; alertCount?: number
 }) {
   const d = dictionary[lang]
   const active = tabFor(page)
+  const billing = panel ? `${panel}-billing` : ''
   return <header className="topbar">
-    <button className="brand" onClick={onHome} aria-label="Tika Tracker start page"><span className="brand-mark"><HeartPulse size={20}/></span><span>Tika <b>Tracker</b></span></button>
-    {mode === 'family' && <nav className="top-nav" aria-label="Main">
+    <button className="brand" onClick={onHome} aria-label={d.authS.choose}><span className="brand-mark"><HeartPulse size={20}/></span><span>Tika <b>Tracker</b></span></button>
+    {familyNav && <nav className="top-nav" aria-label={d.authS.panels.family}>
       {navItems(lang).map(({ id, label, Icon }) => <button key={id} className={active === id ? 'active' : ''} aria-current={active === id ? 'page' : undefined} onClick={() => navigate(id)}>
         <Icon size={17}/>{label}{id === 'alerts' && alertCount > 0 && <span className="nav-badge">{alertCount}</span>}
       </button>)}
     </nav>}
+    {orgNav && panel && <nav className="top-nav" aria-label={d.authS.panels[panel]}>
+      {([[panel, d.authS.dashboard, LayoutDashboard], [billing, d.authS.billing, CreditCard]] as const).map(([id, label, Icon]) =>
+        <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={17}/>{label}</button>)}
+    </nav>}
     <div className="header-right">
-      {mode === 'clinic' && page !== 'billing' && <span className="clinic-chip">{page === 'employer' ? 'Meghna Knitwear Ltd' : page === 'agency' ? 'Baitul Safar Hajj & Umrah' : page === 'admin' ? 'Tika Tracker admin' : 'Mugda Ward 7 Clinic'}</span>}
-      {mode === 'family' && <button className="mode-switch" title={d.clinicView} aria-label={d.clinicView} onClick={() => navigate('clinic')}><Stethoscope size={15}/><span className="mode-long">{d.clinicView}</span><ArrowRight size={13}/></button>}
-      {mode === 'clinic' && <button className="mode-switch" title={d.familyApp} aria-label={d.familyApp} onClick={() => navigate('home')}><House size={15}/><span className="mode-long">{d.familyApp}</span><ArrowRight size={13}/></button>}
+      <PanelSwitcher current={panel}/>
       <button className="theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>{theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}</button>
-      <div className="lang-toggle" role="group" aria-label="Language">
+      <div className="lang-toggle" role="group" aria-label="Language / ভাষা">
         <button className={lang === 'en' ? 'active' : ''} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
         <button className={lang === 'bn' ? 'active' : ''} aria-pressed={lang === 'bn'} onClick={() => setLang('bn')}>বাংলা</button>
       </div>
-      {mode !== 'clinic' && <button className="avatar" aria-label="Rina Akter — open account" onClick={() => navigate('profile')}>RA</button>}
+      {panel && <AccountMenu panel={panel}/>}
     </div>
   </header>
 }

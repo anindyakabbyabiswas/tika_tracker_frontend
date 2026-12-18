@@ -4,6 +4,7 @@ import { memberToPerson, profileToPerson } from '../api/adapters'
 import type { FamilyOut, ProfileOut } from '../api/types'
 import { household, type Person } from '../data/mock'
 import { useApp } from './AppContext'
+import { useAuth } from './AuthContext'
 
 /** The signed-in family's household, loaded once and shared by Home, Family, Scan and Profile.
  *  If the API cannot be reached, screens fall back to the Round 1 sample data and say so (`live` = false). */
@@ -26,21 +27,29 @@ export function useFamily(): FamilyState {
 }
 
 export function FamilyProvider({ children }: { children: ReactNode }) {
-  const { d, lang } = useApp()
+  const { d, lang, setSelected, setScanFor, setConfirmed } = useApp()
   const [raw, setRaw] = useState<FamilyOut | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [tick, setTick] = useState(0)
+  // Load only for a signed-in family account that has its own record; a new account or another user starts empty.
+  const me = useAuth().account('family')
+  const owner = me?.tika_id ?? null
+
+  // A different account (or none) must never see the previous account's picked person or confirmed doses.
+  useEffect(() => { setSelected(household[3]); setScanFor(household[3]); setConfirmed(() => []) }, [owner, setSelected, setScanFor, setConfirmed])
 
   useEffect(() => {
     let cancelled = false
+    setRaw(null)
+    if (!owner) { setLoading(false); setFailed(false); return }
     setLoading(true)
     api<FamilyOut>('family', '/me/family')
       .then(f => { if (!cancelled) { setRaw(f); setFailed(false) } })
       .catch(() => { if (!cancelled) setFailed(true) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [tick])
+  }, [tick, owner])
 
   const reload = useCallback(() => setTick(x => x + 1), [])
   const people = useMemo(() => raw ? raw.members.map(m => memberToPerson(m, raw.today, d, lang)) : household, [raw, d, lang])

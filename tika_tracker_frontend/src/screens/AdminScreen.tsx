@@ -3,13 +3,13 @@ import { Banknote, Building2, CheckCircle2, FileText, Gift, Hourglass, Megaphone
 import { Card } from '../components/Shell'
 import { Kpi } from '../app/ui'
 import { useApp } from '../app/AppContext'
+import { useAuth } from '../app/AuthContext'
 import { api, apiBlob, ApiError, type Session } from '../api/client'
 import type { AdminOverview, AdminRole, CampaignArea, CampaignCreated, CampaignOut, CampaignPreview, CampaignStatus, Vaccine, GrantReason, InvoiceOut, OrgOut, OrgStatus, PayMethod, PaymentRow, PersonFound, PlanCode, PlanOut, SubState, SubscriptionOut } from '../api/types'
 import { num, t } from '../i18n'
 import { dateText, PlanBadge, price, stateTag } from './BillingScreen'
 
 type Tab = 'overview' | 'orgs' | 'people' | 'plans' | 'payments' | 'campaigns'
-const SESSION: Record<AdminRole, Session> = { super_admin: 'admin', verification_officer: 'admin_verify', finance_officer: 'admin_finance', content_reviewer: 'admin_content' }
 /** FR-ADM-01: each role sees only its own screens (the API enforces the same split). */
 const TABS: Record<AdminRole, Tab[]> = {
   super_admin: ['overview', 'orgs', 'people', 'plans', 'payments', 'campaigns'], verification_officer: ['overview', 'orgs', 'people'],
@@ -22,14 +22,14 @@ const METHODS: PayMethod[] = ['bank_draft', 'bank_transfer', 'cheque', 'mobile_w
 export function AdminScreen() {
   const { d } = useApp()
   const s = d.adminS
-  const [role, setRole] = useState<AdminRole>('super_admin')
+  // FR-ADM-01: the role comes from the signed-in admin account; the API checks it again on every call.
+  const role: AdminRole = useAuth().account('admin')?.admin_role ?? 'content_reviewer'
   const [tab, setTab] = useState<Tab>('overview')
-  const who = SESSION[role]
+  const who: Session = 'admin'
   const tabs = TABS[role]
   const current = tabs.includes(tab) ? tab : 'overview'
   return <main className="content clinic-content">
-    <div className="clinic-top"><div><div className="eyebrow">{s.eyebrow}</div><h1>{s.title}</h1><p>{s.role}: {s.roles[role]}</p></div>
-      <label className="acting-as"><span>{s.demoRole}</span><select className="input" value={role} onChange={e => setRole(e.target.value as AdminRole)}>{(Object.keys(SESSION) as AdminRole[]).map(r => <option key={r} value={r}>{s.roles[r]}</option>)}</select></label></div>
+    <div className="clinic-top"><div><div className="eyebrow">{s.eyebrow}</div><h1>{s.title}</h1><p>{s.role}: {s.roles[role]}</p></div></div>
     <nav className="filter-chips admin-tabs" aria-label={s.eyebrow}>{tabs.map(x => <button key={x} className={current === x ? 'active' : ''} aria-pressed={current === x} onClick={() => setTab(x)}>{s.tabs[x]}</button>)}</nav>
     {current === 'overview' && <OverviewTab who={who} canReset={role === 'super_admin'}/>}
     {current === 'orgs' && <OrgsTab who={who}/>}

@@ -1,11 +1,18 @@
-import { Building2, CheckCircle2, CreditCard, Plane, ShieldCheck, Stethoscope } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { CheckCircle2, UserPlus } from 'lucide-react'
+import { Button } from './components/ui/button'
+import { Card as UiCard, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card'
+import { AuthProvider, useAuth } from './app/AuthContext'
+import { SignInPanel } from './components/panels/SignInPanel'
+import { OrgGate } from './components/panels/OrgGate'
+import type { MeAccount } from './api/types'
 import { BottomNav, Header } from './components/Shell'
 import { EmployerPortal } from './screens/Partners'
 import { AgencyScreen } from './screens/AgencyScreen'
 import { AppProvider, useApp } from './app/AppContext'
 import { FamilyProvider } from './app/FamilyData'
 import { Modals } from './app/Modals'
-import { ALERT_COUNT } from './app/ui'
+import { ALERT_COUNT, panelOf, type PanelId } from './app/ui'
 import { LandingScreen } from './screens/LandingScreen'
 import { RegisterScreen } from './screens/RegisterScreen'
 import { HomeScreen } from './screens/HomeScreen'
@@ -26,17 +33,32 @@ import { AccountScreen } from './screens/AccountScreen'
 const familyScreens = ['home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'alerts', 'profile', 'digital']
 
 export default function App() {
-  return <AppProvider><FamilyProvider><Shell/></FamilyProvider></AppProvider>
+  return <AppProvider><AuthProvider><FamilyProvider><Shell/></FamilyProvider></AuthProvider></AppProvider>
 }
+
+/** An organisation panel opens only for an approved organisation (FR-ADM-03); accounts made before org links
+ *  existed are judged by their directory link. */
+const orgOpen = (me: MeAccount, panel: PanelId) =>
+  me.org ? me.org.status === 'approved' && me.org.type === panel : panel === 'clinic' ? !!me.clinic_id : panel === 'agency' ? !!me.agency_id : false
 
 function Shell() {
   const { d, screen, go, lang, setLang, theme, setTheme, notify, toast, setModal } = useApp()
-  const partnerScreen = screen === 'clinic' || screen === 'employer' || screen === 'agency' || screen === 'billing' || screen === 'admin'
-  const familyScreen = familyScreens.includes(screen)
+  const { account } = useAuth()
+  const panel = panelOf(screen)
+  const me = panel ? account(panel) : null
+  const isOrgPanel = panel === 'clinic' || panel === 'employer' || panel === 'agency'
+  const open = !!me && (!isOrgPanel || orgOpen(me, panel))
+  const hasRecord = !!me?.tika_id
+  const familyScreen = panel === 'family' && familyScreens.includes(screen)
+  const showFamilyNav = familyScreen && open && hasRecord
 
-  return <div className="app-shell">
-    <Header theme={theme} toggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} lang={lang} setLang={setLang} onHome={() => go('landing')} mode={partnerScreen ? 'clinic' : familyScreen ? 'family' : 'landing'} page={screen} navigate={go} alertCount={ALERT_COUNT} />
-    {screen === 'landing' && <LandingScreen/>}
+  let body: ReactNode
+  if (!panel) body = <LandingScreen/>
+  else if (me === undefined) body = <main className="content py-16 text-center text-muted-foreground">{d.authS.loading}</main>
+  else if (me === null) body = <SignInPanel key={panel} panel={panel}/>
+  else if (isOrgPanel && !open) body = <OrgGate panel={panel} me={me}/>
+  else if (panel === 'family' && !hasRecord && screen !== 'register') body = <NoRecord/>
+  else body = <>
     {screen === 'register' && <RegisterScreen/>}
     {screen === 'home' && <HomeScreen/>}
     {screen === 'family' && <FamilyScreen/>}
@@ -46,19 +68,35 @@ function Shell() {
     {screen === 'ask' && <AskScreen/>}
     {screen === 'reminders' && <RemindersScreen/>}
     {screen === 'adult' && <AdultScreen/>}
-    {partnerScreen && <div className="portal-tabs-wrap"><nav className="portal-tabs" aria-label="Partner portals">{([['clinic',Stethoscope],['employer',Building2],['agency',Plane],['billing',CreditCard],['admin',ShieldCheck]] as const).map(([id,Icon]) => <button key={id} className={screen===id?'active':''} aria-current={screen===id?'page':undefined} onClick={() => go(id)}><Icon size={16}/>{d.portalS[id]}</button>)}</nav></div>}
     {screen === 'employer' && <EmployerPortal notify={notify}/>}
     {screen === 'agency' && <AgencyScreen/>}
     {screen === 'clinic' && <ClinicScreen/>}
-    {screen === 'billing' && <BillingScreen/>}
+    {(screen === 'clinic-billing' || screen === 'employer-billing' || screen === 'agency-billing') && isOrgPanel && <BillingScreen key={panel} panel={panel}/>}
     {screen === 'admin' && <AdminScreen/>}
     {screen === 'digital' && <DigitalCardScreen/>}
     {screen === 'alerts' && <AlertsScreen/>}
     {screen === 'profile' && <AccountScreen/>}
+  </>
 
-    {familyScreen && screen!=='clinic' && <BottomNav lang={lang} page={screen} navigate={go} alertCount={ALERT_COUNT}/>}
-    <footer className={`site-footer ${familyScreen?'with-nav':''}`}><span>© 2026 Tika Tracker · A demo for healthier families</span><button onClick={() => setModal('guide')}>Demo guide</button></footer>
+  return <div className="app-shell">
+    <Header theme={theme} toggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} lang={lang} setLang={setLang} onHome={() => go('landing')}
+      panel={me ? panel : null} familyNav={showFamilyNav} orgNav={isOrgPanel && open} page={screen} navigate={go} alertCount={ALERT_COUNT} />
+    {body}
+    {showFamilyNav && <BottomNav lang={lang} page={screen} navigate={go} alertCount={ALERT_COUNT}/>}
+    <footer className={`site-footer ${showFamilyNav ? 'with-nav' : ''}`}><span>© 2026 Tika Tracker · A demo for healthier families</span><button onClick={() => setModal('guide')}>Demo guide</button></footer>
     {toast && <div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
     <Modals/>
   </div>
+}
+
+/** FR-ACC-04: a new family account has no record yet; it adds its own record before anything else. */
+function NoRecord() {
+  const { d, go } = useApp()
+  const a = d.authS
+  return <main className="content mx-auto w-full max-w-xl py-10">
+    <UiCard className="rounded-2xl shadow-sm">
+      <CardHeader><CardTitle className="text-2xl">{a.noRecordTitle}</CardTitle><CardDescription>{a.noRecordText}</CardDescription></CardHeader>
+      <CardContent><Button onClick={() => go('register')}><UserPlus className="mr-2 size-4"/>{a.addMyRecord}</Button></CardContent>
+    </UiCard>
+  </main>
 }

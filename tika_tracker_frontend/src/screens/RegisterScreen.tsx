@@ -4,7 +4,8 @@ import { Card, PageTitle } from '../components/Shell'
 import { useApp } from '../app/AppContext'
 import { useFamily } from '../app/FamilyData'
 import { initials } from '../app/ui'
-import { api, ApiError, requestOtp, signIn } from '../api/client'
+import { api, ApiError, requestOtp, verifyPhone } from '../api/client'
+import { useAuth } from '../app/AuthContext'
 import type { DuplicateCandidate, LinkOut, NewRelation, RegisterIn, RegisterOut } from '../api/types'
 import { digits, t } from '../i18n'
 
@@ -15,14 +16,18 @@ const ADULT_RELATIONS: NewRelation[] = ['spouse', 'parent', 'sibling', 'cared_fo
 export function RegisterScreen() {
   const { back, go, d, lang, notify } = useApp()
   const { reload } = useFamily()
+  const { account, refresh } = useAuth()
+  const me = account('family')
+  // A first-time account registers itself; a takeover needs the signed-in phone verified by OTP (SRS 3.13).
+  const firstRecord = !me?.tika_id
   const r = d.regS
-  const [kind, setKind] = useState<Kind>('child')
-  const [relation, setRelation] = useState<NewRelation>('spouse')
+  const [kind, setKind] = useState<Kind>(firstRecord ? 'adult' : 'child')
+  const [relation, setRelation] = useState<NewRelation>(firstRecord ? 'self' : 'spouse')
   const [form, setForm] = useState({ nameEn: '', nameBn: '', dob: '', sex: 'F' as 'F' | 'M' | 'X', idNumber: '', phone: '', otp: '' })
   const [shareFamily, setShareFamily] = useState(true)
   const [shareClinic, setShareClinic] = useState(true)
   const [theyAgreed, setTheyAgreed] = useState(false)
-  const [phoneOk, setPhoneOk] = useState(false)
+  const phoneOk = !!me?.phone_verified
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [matches, setMatches] = useState<DuplicateCandidate[] | null>(null)
@@ -41,16 +46,15 @@ export function RegisterScreen() {
 
   async function getCode() {
     setError('')
-    try { const o = await requestOtp(form.phone); notify(t(r.codeSent, { code: o.demo_code ?? '' }, lang)) } catch (e) { fail(e) }
+    try { const o = await requestOtp(); notify(t(r.codeSent, { code: o.demo_code ?? '' }, lang)) } catch (e) { fail(e) }
   }
   async function verify() {
     setError('')
-    try { await signIn(form.phone, form.otp); setPhoneOk(true) } catch (e) { fail(e) }
+    try { await verifyPhone(form.otp); await refresh('family') } catch (e) { fail(e) }
   }
 
   async function submit(confirmNew = false) {
     setError('')
-    if (isSelf && !phoneOk) { setError(r.verifyFirst); return }
     // Same rule as the API, checked here too so the message is in the user's language.
     const idDigits = form.idNumber.replace(/[০-৯]/g, x => String('০১২৩৪৫৬৭৮৯'.indexOf(x))).replace(/\D/g, '')
     if (kind !== 'none' && !(kind === 'child' ? idDigits.length === 17 : [10, 13, 17].includes(idDigits.length))) { setError(r.idInvalid); return }
@@ -60,6 +64,7 @@ export function RegisterScreen() {
       if (out.status === 'possible_duplicate') { setMatches(out.candidates); return }
       setMatches(null)
       reload()
+      if (isSelf) await refresh('family')
       notify(t(out.status === 'claimed' ? r.claimed : r.created, { id: out.person!.tika_id }, lang))
       go('family')
     } catch (e) { fail(e) } finally { setBusy(false) }
@@ -105,7 +110,7 @@ export function RegisterScreen() {
         <input id="idnumber" className="input" required inputMode="numeric" autoComplete="off" placeholder={kind === 'adult' ? r.nidPh : r.brnPh} value={form.idNumber} onChange={set('idNumber')}/></>}
 
       {isSelf && <><small className="muted-copy">{r.selfHint}</small><label className="field-label" htmlFor="phone">{r.phone}</label>
-        <div className="input-prefix"><span>+880</span><input id="phone" inputMode="tel" placeholder="1XXX-XXXXXX" value={form.phone} onChange={e => { set('phone')(e); setPhoneOk(false) }}/></div>
+        <div className="input-prefix"><span>+880</span><input id="phone" inputMode="tel" placeholder="1XXX-XXXXXX" value={form.phone} onChange={set('phone')}/></div>
         {phoneOk ? <div className="privacy-note"><CheckCircle2 size={15}/> {r.verified}</div>
           : <div className="otp-line"><div style={{ flex: 1 }}><label className="field-label" htmlFor="otp">{r.otp}</label><input id="otp" className="input otp-input" inputMode="numeric" maxLength={6} placeholder={r.otpPh} value={form.otp} onChange={set('otp')}/></div><button type="button" className="text-button" onClick={getCode}>{r.getCode}</button><button type="button" className="btn soft" disabled={form.otp.length !== 6} onClick={verify}>{r.verify}</button></div>}</>}
 
