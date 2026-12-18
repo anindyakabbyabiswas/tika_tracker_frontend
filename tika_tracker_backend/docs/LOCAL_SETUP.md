@@ -197,6 +197,18 @@ SMS naming Rafi and Nusrat); open her **SMS log** in the family app to show it. 
 morning. The seeded "Polio drops campaign" is picked up by the reminder job once the API runs. Cancel a rehearsal
 campaign with a reason; a full reset is a re-seed (tell the team first).
 
+### Rehearsing UC-1 to UC-6 more than once
+
+- **Reset clock** after UC-3/UC-5 (it also deletes fast-forwarded messages and doses dated after the real today).
+- UC-1: register the new child under a different name each run, or the duplicate check (correctly) asks
+  "Is this the same person?"; answer "No, create a new record".
+- UC-6 does not repeat: Kamalapur stays approved, Rina keeps Family Plus and the bank draft reference is used.
+  A full repeat needs a re-seed (wipes the shared cloud data: tell the team first).
+- UC-4 needs the knowledge base: with no reviewed documents ingested, a vaccine question gets "no reliable
+  information" plus the hand-off offer instead of a cited answer (the emergency path works without it).
+- With no AI provider the card scan returns the seeded sample card, dated from the chosen person's birth date
+  (a newborn's sample holds only BCG and OPV-0); one Penta-2 date is marked amber to check.
+
 ### If something fails on stage
 
 | Symptom | Cause / fix |

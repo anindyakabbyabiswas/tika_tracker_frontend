@@ -92,8 +92,9 @@ def dose_number(text: str, code: str | None) -> int | None:
     if m is None:
         return 1 if code in ("BCG", "HPV", "MEN_ACWY") else None
     n = int(m.group())
-    # Cards number OPV from 0 (the birth dose); the rules file numbers it from 1.
-    return n + 1 if code == "OPV" else max(n, 1)
+    # Cards number OPV from 0 (the birth dose), as the rules file does; other vaccines start at 1.
+    from app.services.doses import vaccine_doses
+    return n if n in vaccine_doses().get(code or "", ()) else max(n, 1)
 
 
 def _conf(v: object) -> float:
@@ -115,19 +116,29 @@ def normalise(raw: dict) -> list[Row]:
     return rows
 
 
-def sample_rows() -> list[Row]:
-    """The seeded demo card (synthetic), used when no AI provider answers. Matches Round 1's sample."""
-    return [
-        Row("Pentavalent", "PENTA", 1, date(2025, 2, 10), "Mugda Ward 7 Clinic", {"vaccine": 0.97, "dose": 0.95, "date": 0.92}),
-        Row("Pentavalent", "PENTA", 2, date(2025, 3, 14), "Mugda Ward 7 Clinic", {"vaccine": 0.96, "dose": 0.91, "date": 0.74}),
-        Row("OPV", "OPV", 3, date(2025, 3, 14), "Mugda Ward 7 Clinic", {"vaccine": 0.93, "dose": 0.62, "date": 0.84}),
-    ]
+# The stage fallback card: the first infant doses, dated from the person's birth with the due ages in the rules file,
+# so the sample always fits the person shown. (vaccine on card, code, dose, confidence of the date)
+SAMPLE_CARD = [("BCG", "BCG", 1, 0.95), ("OPV", "OPV", 0, 0.93), ("Pentavalent", "PENTA", 1, 0.92),
+               ("OPV", "OPV", 1, 0.90), ("PCV", "PCV", 1, 0.91), ("Pentavalent", "PENTA", 2, 0.74)]   # one date to check
+SAMPLE_PLACE = "Mugda Ward 7 Clinic"
 
 
-def read_dose_table(image: bytes, mime: str) -> ScanResult:
+def sample_rows(dob: date | None = None, today: date | None = None) -> list[Row]:
+    """The seeded demo card (synthetic), used when no AI provider answers (NFR-AVL-01)."""
+    from datetime import timedelta
+    from app.rules.engine import load_rules
+    due = {(s["vaccine"], d["no"]): d.get("min_age_days", 0) for s in load_rules()["series"] for d in s["doses"]}
+    today = today or date.today()
+    born = dob or today - timedelta(days=365)
+    rows = [Row(text, code, no, born + timedelta(days=due[(code, no)]), SAMPLE_PLACE,
+                {"vaccine": 0.96, "dose": 0.94, "date": conf}) for text, code, no, conf in SAMPLE_CARD]
+    return [r for r in rows if r.date <= today]   # a young baby's card holds only the doses already given
+
+
+def read_dose_table(image: bytes, mime: str, dob: date | None = None, today: date | None = None) -> ScanResult:
     try:
         result = generate(PROMPT, images=[Image(image, mime)], json_out=True)
         return ScanResult(normalise(parse_json(result.text)), result.provider)
     except (ProviderUnavailable, ValueError) as e:
         log.warning("card reader fallback to sample (%s)", type(e).__name__)
-        return ScanResult(sample_rows(), "sample")
+        return ScanResult(sample_rows(dob, today), "sample")

@@ -87,14 +87,16 @@ export function ScanScreen() {
       setStage('loading')
       const out = await api<ScanOut>('family', '/scans', { method: 'POST', body: form })
       setScan(out); setCardName(out.name_guess ?? '')
-      setRows(out.rows.map(r => ({ code: r.vaccine_code ?? '', dose: r.dose_no ? String(r.dose_no) : '', date: r.date ?? '', place: r.place,
+      setRows(out.rows.map(r => ({ code: r.vaccine_code ?? '', dose: r.dose_no != null ? String(r.dose_no) : '', date: r.date ?? '', place: r.place,
         conf: Math.min(r.confidence.vaccine, r.confidence.dose, r.confidence.date), low: r.low, ok: false })))
       setStage('review')
     } catch (e) { fail(e); setStage('name') }
   }
 
   const setRow = (i: number, patch: Partial<Row>) => setRows(rs => rs.map((r, j) => j === i ? { ...r, ...patch } : r))
-  const complete = (r: Row) => r.code && Number(r.dose) >= 1 && r.date
+  // The rules file sets each vaccine's lowest dose number (OPV has a birth dose 0).
+  const minDose = (code: string) => vaccines.find(v => v.code === code)?.min_dose ?? 1
+  const complete = (r: Row) => r.code && r.dose !== '' && Number(r.dose) >= minDose(r.code) && r.date
   const left = rows.filter(r => !r.ok).length
   // The card may be in Bangla or English: warn only if neither first name appears in the name read from it.
   const member = raw?.members.find(m => m.tika_id === scanFor.id)
@@ -147,7 +149,7 @@ export function ScanScreen() {
         <button className="text-button" style={{ justifySelf: 'end' }} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} aria-label={s.remove} title={s.remove}><Trash2 size={14}/></button>
         <div className="scan-row-grid">
           <select id={`v-${i}`} className="input" value={r.code} onChange={e => setRow(i, { code: e.target.value, ok: false })}><option value="">{s.pick}</option>{vaccines.map(v => <option key={v.code} value={v.code}>{v.name[lang]}</option>)}</select>
-          <input className="input" type="number" min={1} aria-label={s.dose} placeholder={s.dose} value={r.dose} onChange={e => setRow(i, { dose: e.target.value, ok: false })}/>
+          <input className="input" type="number" min={minDose(r.code)} aria-label={s.dose} placeholder={s.dose} value={r.dose} onChange={e => setRow(i, { dose: e.target.value, ok: false })}/>
           <input className="input" type="date" aria-label={s.date} max={new Date().toISOString().slice(0, 10)} value={r.date} onChange={e => setRow(i, { date: e.target.value, ok: false })}/>
           <input className="input" aria-label={s.place} placeholder={s.place} value={r.place} onChange={e => setRow(i, { place: e.target.value, ok: false })}/>
         </div>

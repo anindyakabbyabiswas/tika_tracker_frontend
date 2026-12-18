@@ -16,12 +16,13 @@ from app.rules.engine import load_rules
 
 
 @lru_cache
-def vaccine_limits() -> dict[str, int]:
-    """Highest dose number per vaccine code; recurring vaccines (flu) allow one per year for 60 years."""
-    out: dict[str, int] = {}
+def vaccine_doses() -> dict[str, set[int]]:
+    """The dose numbers the rules file lists per vaccine code (OPV has a birth dose 0); recurring vaccines (flu)
+    allow dose 1 to 60, one per year."""
+    out: dict[str, set[int]] = {}
     for s in load_rules()["series"]:
-        n = 60 if s.get("recurring_days") else len(s["doses"])
-        out[s["vaccine"]] = max(out.get(s["vaccine"], 0), n)
+        nos = set(range(1, 61)) if s.get("recurring_days") else {d["no"] for d in s["doses"]}
+        out.setdefault(s["vaccine"], set()).update(nos)
     return out
 
 
@@ -39,11 +40,11 @@ def _course_for(db: Session, person: Person, code: str, on: date) -> Course | No
 
 
 def save_doses(db: Session, person: Person, doses: list, source: str, confirmed_by=None) -> list[tuple[str, int, str]]:
-    limits, today = vaccine_limits(), clock.today(db)
+    allowed, today = vaccine_doses(), clock.today(db)
     for d in doses:
-        if d.vaccine_code not in limits:
+        if d.vaccine_code not in allowed:
             raise HTTPException(422, f"Unknown vaccine: pick one from the list ({d.vaccine_code})")
-        if d.dose_no > limits[d.vaccine_code]:
+        if d.dose_no not in allowed[d.vaccine_code]:
             raise HTTPException(422, f"{d.vaccine_code} has no dose {d.dose_no}")
         if d.date > today or d.date < person.dob:
             raise HTTPException(422, "A dose date must be between the date of birth and today")

@@ -12,6 +12,7 @@ LOW_CONFIDENCE = 0.8
 class VaccineOut(ApiModel):
     code: str
     name: LocalisedName
+    min_dose: int = 1
     max_dose: int
 
 
@@ -46,7 +47,7 @@ DoseSourceIn = Literal["scan", "self_report", "clinic"]
 
 class DoseIn(RequestModel):
     vaccine_code: str = Field(max_length=20)
-    dose_no: int = Field(ge=1, le=60)
+    dose_no: int = Field(ge=0, le=60, description="0 only where the rules file has a dose 0 (OPV birth dose)")
     date: date
     place: str | None = Field(default=None, max_length=80)
 

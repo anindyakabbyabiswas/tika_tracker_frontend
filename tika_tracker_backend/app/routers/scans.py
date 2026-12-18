@@ -5,6 +5,7 @@ vision model; `header` (the child's name) is read only on this server (Ollama/Te
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
+from app import clock
 from app.audit import audit
 from app.db import get_db
 from app.deps import Actor, require_role
@@ -12,7 +13,7 @@ from app.rules.engine import load_rules
 from app.schemas.common import LocalisedName
 from app.schemas.scan import LOW_CONFIDENCE, FieldConfidence, ScanOut, ScanRowOut, VaccineOut
 from app.services.card_reader import read_dose_table
-from app.services.doses import vaccine_limits
+from app.services.doses import vaccine_doses
 from app.services.name_reader import read_name
 from app.services.records import load_person
 
@@ -40,18 +41,18 @@ async def _image(upload: UploadFile | None, required: bool) -> tuple[bytes, str]
 @router.get("/vaccines", response_model=list[VaccineOut])
 def vaccines():
     v = load_rules()["vaccines"]
-    return [VaccineOut(code=c, name=LocalisedName(en=v[c]["en"], bn=v[c]["bn"]), max_dose=n)
-            for c, n in vaccine_limits().items()]
+    return [VaccineOut(code=c, name=LocalisedName(en=v[c]["en"], bn=v[c]["bn"]), min_dose=min(nos), max_dose=max(nos))
+            for c, nos in vaccine_doses().items()]
 
 
 @router.post("/scans", response_model=ScanOut)
 async def scan_card(tika_id: str = Form(pattern=r"^TT-\d{4}-\d{4}$"), dose_table: UploadFile | None = File(None),
                     header: UploadFile | None = File(None), actor: Actor = Depends(require_role("family")),
                     db: Session = Depends(get_db)):
-    load_person(db, actor, tika_id, "scan.create", need_manage=True)
+    person, _ = load_person(db, actor, tika_id, "scan.create", need_manage=True)
     table = await _image(dose_table, required=True)
     head = await _image(header, required=False)
-    result = read_dose_table(*table)
+    result = read_dose_table(*table, dob=person.dob, today=clock.today(db))
     name, reader = read_name(head[0] if head else None)
     audit(db, actor.label, f"scan.read.{result.provider}", tika_id, actor.ip)
     db.commit()

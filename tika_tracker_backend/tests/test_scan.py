@@ -36,7 +36,8 @@ def test_dates(text, expected):
 
 
 def test_opv_numbered_from_zero_on_cards():
-    assert dose_number("0", "OPV") == 1 and dose_number("২", "OPV") == 3
+    assert dose_number("0", "OPV") == 0 and dose_number("২", "OPV") == 2 and dose_number("3", "OPV") == 3
+    assert dose_number("0", "PENTA") == 1
     assert dose_number("2", "PENTA") == 2 and dose_number("", "BCG") == 1 and dose_number("", "PENTA") is None
 
 
@@ -65,8 +66,16 @@ def test_no_provider_gives_sample_rows(monkeypatch):
     s = llm.get_settings()
     monkeypatch.setattr(s, "gemini_api_key", "")
     monkeypatch.setattr(s, "openrouter_api_key", "")
-    r = card_reader.read_dose_table(PNG, "image/png")
-    assert r.provider == "sample" and len(r.rows) == 3
+    from datetime import date, timedelta
+    born = date(2017, 8, 20)
+    r = card_reader.read_dose_table(PNG, "image/png", dob=born)
+    assert r.provider == "sample" and len(r.rows) == 6
+    assert r.rows[0].vaccine_code == "BCG" and r.rows[0].date == born          # birth dose
+    assert r.rows[-1].date == born + timedelta(days=70)                          # Penta 2, from the rules file
+    assert sum(1 for x in r.rows if x.confidence["date"] < 0.8) == 1            # one date to check
+    baby = date(2026, 12, 12)                                                    # six days old: only birth doses
+    young = card_reader.read_dose_table(PNG, "image/png", dob=baby, today=date(2026, 12, 18))
+    assert [(x.vaccine_code, x.dose_no) for x in young.rows] == [("BCG", 1), ("OPV", 0)]
 
 
 def test_name_reader_refuses_non_local_ollama(monkeypatch):
@@ -111,7 +120,7 @@ def test_scan_permissions_and_file_checks(client):
 
 def test_vaccines_list(client):
     v = {x["code"]: x for x in client.get("/vaccines").json()}
-    assert v["OPV"]["max_dose"] == 4 and v["PENTA"]["name"]["bn"]
+    assert v["OPV"]["max_dose"] == 3 and v["OPV"]["min_dose"] == 0 and v["PENTA"]["name"]["bn"]   # OPV is 0-3
 
 
 # ---------- POST /doses ----------
@@ -155,3 +164,19 @@ def test_dose_source_matches_role_and_values_are_checked(client, fresh_seed):
     for bad in [("HEPB", 1, date(2020, 1, 1)), ("BCG", 2, date(2020, 1, 1)), ("BCG", 1, date(2099, 1, 1)),
                 ("BCG", 1, date(2000, 1, 1))]:
         assert client.post("/doses", json=_doses(RAFI, "scan", bad), headers=auth(PHONES["rina"])).status_code == 422
+
+
+def test_opv_birth_dose_zero_is_accepted_but_not_made_up_doses(client, fresh_seed):
+    """The rules file numbers the OPV birth dose 0: it can be saved; a dose number the rules do not list cannot."""
+    from tests.conftest import auth
+    from seed.seed import PHONES
+    h = auth(PHONES["rina"])
+    ok = client.post("/doses", json={"tika_id": "TT-2017-0834", "source": "scan",
+                                     "doses": [{"vaccine_code": "OPV", "dose_no": 0, "date": "2017-08-20"}]}, headers=h)
+    assert ok.status_code == 200, ok.text
+    for code, n in (("OPV", 4), ("PENTA", 0), ("BCG", 2)):
+        bad = client.post("/doses", json={"tika_id": "TT-2017-0834", "source": "scan",
+                                          "doses": [{"vaccine_code": code, "dose_no": n, "date": "2018-01-10"}]}, headers=h)
+        assert bad.status_code == 422, (code, n)
+    v = {x["code"]: x for x in client.get("/vaccines").json()}
+    assert (v["OPV"]["min_dose"], v["OPV"]["max_dose"]) == (0, 3) and v["PENTA"]["min_dose"] == 1
