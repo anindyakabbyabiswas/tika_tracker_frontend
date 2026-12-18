@@ -22,9 +22,9 @@ This document is the single reference for the team, mentors and judges. It state
 - Clinic dashboard with QR dose confirmation and a ward-level overdue view
 - Digital vaccine card with QR code
 
-**Added after the competitor review:** offline-first use, campaign alerts and a hand-off from the assistant to a health worker are now Must; six more features are Should or Could (section 3.10). The evidence is in [Tika Tracker — Competitor comparison](https://claude.ai/artifact/Hkez2AQ49T8PH94wKJpT7M).
+**Added after the competitor review:** campaign alerts and a hand-off from the assistant to a health worker are now Must; six more features are Should or Could (section 3.10). The evidence is in [Tika Tracker — Competitor comparison](https://claude.ai/artifact/Hkez2AQ49T8PH94wKJpT7M).
 
-**Out of scope for the final round:** live VaxEPI integration, online payment gateways (the demo uses manual payment with a transaction ID and admin grants, section 3.12), national ID verification against the government database, native mobile apps, and any trained-from-scratch model.
+**Out of scope for the final round:** offline mode (installable app with a local cache and sync; FR-NEW-01 was removed on 19 Dec), live VaxEPI integration, online payment gateways (the demo uses manual payment with a transaction ID and admin grants, section 3.12), national ID verification against the government database, native mobile apps, and any trained-from-scratch model.
 
 ### 1.3 Definitions
 
@@ -170,7 +170,6 @@ These close gaps found in VaxEPI, mTika, U-WIN, Khushi Baby, Maya and global fam
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-NEW-01 | The family and clinic screens shall work offline (installable web app with local cache) and sync changes when the connection returns; conflicts keep the clinic-confirmed dose | Must |
 | FR-NEW-02 | An admin shall create a campaign (vaccine, age band, area, dates); the system shall flag every eligible linked person and send a Bangla alert to whoever manages them | Must |
 | FR-NEW-03 | When the assistant cannot answer from its sources, or the question is risky but not an emergency, it shall offer "Ask a health worker" and place the question in the linked clinic's queue | Must |
 | FR-NEW-04 | A CHW shall see a colour-coded due list for an assigned area, a home-visit list of overdue people, and send camp-day bulk SMS | Should |
@@ -223,7 +222,7 @@ AI does four bounded jobs: reading cards, catching duplicate people, answering q
 
 | Component | Job | Model or method | Human in the loop |
 | --- | --- | --- | --- |
-| Card reader | Turn a card photo into dose rows | Pre-trained vision LLM with a fixed JSON schema; Tesseract (Bangla + English) as offline fallback | User confirms every field |
+| Card reader | Turn a card photo into dose rows | Pre-trained vision LLM with a fixed JSON schema; Tesseract (Bangla + English) as a local fallback | User confirms every field |
 | Duplicate matcher | Flag a possible second record for the same person | Bangla-to-Latin transliteration, then Jaro-Winkler name score + date of birth + parent name; hashed ID exact match | User chooses link or create |
 | Vaccine assistant | Answer vaccine questions in Bangla and English | RAG: hybrid retrieval over a curated corpus + LLM answer with citations | Doctor reviews the corpus; unsafe topics hand off to a clinic |
 | Dropout risk | Rank who needs a nudge or a CHW call | Transparent rules first (days overdue, missed reminders, distance); a learned model only after real outcome data exists | Clinic staff decide follow-up |
@@ -332,7 +331,7 @@ Each person is one row that owns their doses; families are links between people,
 | Assistant\_Log | id, question, language, chunk\_ids, answer, model, latency\_ms, flagged | No personal identifiers stored |
 | Audit\_Log | actor, action, target, timestamp, ip | Append-only |
 
-**Entities added for section 3.10:** Campaign (vaccine\_code, age\_min, age\_max, area, start, end), Campaign\_Flag (campaign\_id, tika\_id, notified\_at), Handoff (question\_id, clinic\_id, status, answered\_by), Reaction\_Report (dose\_id, symptom, onset, severity, reviewed\_by), Sync\_Queue (device\_id, operation, created\_at, synced\_at).
+**Entities added for section 3.10:** Campaign (vaccine\_code, age\_min, age\_max, area, start, end), Campaign\_Flag (campaign\_id, tika\_id, notified\_at), Handoff (question\_id, clinic\_id, status, answered\_by), Reaction\_Report (dose\_id, symptom, onset, severity, reviewed\_by).
 
 **Entities added for sections 3.11 and 3.12:** Organization (id, type: clinic, employer, agency; name, address, contact, status), Org_Document (org_id, kind, file, uploaded_at), Verification_Decision (org_id, officer_id, decision, reason, at), Admin_User (id, role, two\_factor\_enabled: false in the demo), Plan (code, price, unit, version, active), Subscription (owner: person or organisation, plan_version, state, period_start, period_end, **source: payment, invoice, admin_grant, trial**, granted_by, grant_reason, grant_ends_at), Upgrade_Request (owner, plan_code, status, decided_by), Invoice (subscription_id, quantity, amount, status, pdf), Payment (invoice_id, method: bank_draft, bank_transfer, cheque, mobile_wallet; reference_id unique per method, amount, paid_on, proof_file, status: submitted, verified, rejected; submitted_by, verified_by, reason, verified_at). All in the private `tika` schema.
 
@@ -526,7 +525,7 @@ The build is accepted when all Must requirements pass the checks below and the f
 - [ ] All Must requirements demonstrated
 - [ ] README lists every AI tool, API and model version
 - [ ] Evaluation results table filled with real numbers
-- [ ] Offline fallback (cached answers, seeded scan result) tested with Wi-Fi off
+- [ ] Stage fallback (cached answers, seeded scan result) tested with the AI providers unreachable
 - [ ] No real personal data anywhere in the repo or database
 
 ## 11. Final-round build plan
@@ -546,7 +545,7 @@ The build runs 11 to 20 December 2026, with a feature freeze on 18 December so t
 
 **Daily check-in:** 15 minutes each evening on what was merged, what is blocked, and whether the Must list is still on track.
 
-**New Must features in the plan:** offline caching goes in with the frontend work on 15–16 December; campaign alerts reuse the reminder jobs on 15–16 December; the health-worker hand-off ships with the assistant on 15–16 December. Should and Could items from section 3.10 start only after every Must passes.
+**New Must features in the plan:** campaign alerts reuse the reminder jobs on 15–16 December; the health-worker hand-off ships with the assistant on 15–16 December. Should and Could items from section 3.10 start only after every Must passes.
 
 **Admin and billing (added 18 Dec):** build only the Must items, about one day: admin roles, verification queue with approve-and-activate, direct grant/upgrade and revoke, the plan catalogue, manual payment with transaction ID (submit, verify, reject) and mark-paid, and the overview counts. Online gateways wait until after the demo (FR-BIL-08). The direct grant is also the stage fallback. Everything else in 3.11 and 3.12 waits until after the demo.
 

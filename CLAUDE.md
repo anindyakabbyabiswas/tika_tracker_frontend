@@ -82,7 +82,7 @@ Load the matching skills before writing code for each area:
   verify/reject flow and transaction-ID reuse with pytest.
 - RAG: `rag-architecture`, `fullstack-dev-skills:rag-architect`, `hybrid-search`, `pgvector-advanced`, `chunking-strategies`,
   `multilingual-embeddings`, `reranking`, `rag-guardrails`, `rag-evaluation`, `rag-caching`.
-- Reminders: `job-queues`, `cron-scheduling`. Offline and deploy: `pwa`, `deploy-to-vercel`, `github-actions`.
+- Reminders: `job-queues`, `cron-scheduling`. Deploy: `deploy-to-vercel`, `github-actions`.
 - Process: `superpowers:test-driven-development`; before each commit `superpowers:verification-before-completion`
   and `superpowers:requesting-code-review`.
 - Do not use `nextjs-app-router`, `shadcn-ui` or `react-19`: they conflict with the existing mockup and stack.
@@ -192,7 +192,10 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   only in `REMINDER_HOURS`, otherwise at the next morning cycle. The reminder job (`campaigns.run_all`) repeats this
   each minute for live campaigns, so people registered later are flagged too; people nobody can text stay un-notified.
   Cancel needs a reason; sent messages stay sent. Create/cancel audited. Code in `app/services/campaigns.py`.
-- Next: PWA / offline (FR-NEW-01).
+- Offline mode (FR-NEW-01, installable app + local cache + sync) was removed from the SRS on 19 Dec: out of scope for
+  the final round. Do not build it. The stage fallbacks (cached AI answers, seeded scan result, on-screen SMS log) stay.
+- Next: end-to-end rehearsal of UC-1 to UC-6, README AI disclosure, a check that every remaining Must in the SRS
+  passes, then Should items only.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout
