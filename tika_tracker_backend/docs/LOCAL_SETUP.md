@@ -24,11 +24,12 @@ brew install python@3.12 node supabase/tap/supabase postgresql@18 pgvector ollam
 ## 2. Get the code
 
 ```bash
-git clone <backend repo URL>  tika_tracker_backend
-git clone <frontend repo URL> tika_tracker_frontend
+git clone -b final-build https://github.com/anindyakabbyabiswas/tika_tracker_frontend.git tika_tracker
+cd tika_tracker
 ```
 
-The two folders are separate git repos; commit and push each one on its own.
+One repo holds everything: `CLAUDE.md`, `docs/`, `tika_tracker_backend/` and `tika_tracker_frontend/`. Commit and push
+from the root folder. The `.env` file is not in the repo; get it from the team privately (section 3).
 
 ## 3. Backend
 
