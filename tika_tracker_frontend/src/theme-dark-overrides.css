@@ -1,0 +1,11 @@
+/* Hand-tuned dark-mode fixes. Loaded after the generated theme-dark.css. */
+:root[data-theme="dark"] .card,:root[data-theme="dark"] .member-card,:root[data-theme="dark"] .step-card,:root[data-theme="dark"] .org-card{box-shadow:0 1px 0 hsla(214,40%,60%,.05) inset,0 8px 24px rgba(0,0,0,.25)}
+:root[data-theme="dark"] .btn.primary{box-shadow:0 6px 16px rgba(27,111,209,.35)}
+:root[data-theme="dark"] .id-card,:root[data-theme="dark"] .plan-card{background:linear-gradient(125deg,#0d3360,#1a5596)}
+:root[data-theme="dark"] .qr-box{background:#fff}
+:root[data-theme="dark"] .ward-map svg path[fill="#e2f5ec"]{fill:#1d4a36}
+:root[data-theme="dark"] .tree-avatar,:root[data-theme="dark"] .caregiver-badge{border-color:hsl(214,30%,14.5%)}
+:root[data-theme="dark"] .ftree-node:hover{background:hsl(214,30%,19%)}
+:root[data-theme="dark"] .theme-toggle{color:#f3c969}
+:root[data-theme="dark"] ::placeholder{color:hsl(212,15%,50%)}
+@media print{:root[data-theme="dark"] body,:root[data-theme="dark"] .app-shell{background:#fff;color:#0a2a4f}}

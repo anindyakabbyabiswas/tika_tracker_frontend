@@ -1,0 +1,77 @@
+import { useCallback, useEffect, useState } from 'react'
+import { AlertTriangle, ShieldCheck } from 'lucide-react'
+import { Card, PageTitle } from '../components/Shell'
+import { useApp } from '../app/AppContext'
+import { useFamily } from '../app/FamilyData'
+import { initials } from '../app/ui'
+import { api, ApiError } from '../api/client'
+import type { ConsentOut } from '../api/types'
+import { fmtDate, t } from '../i18n'
+
+const CLINICS: Record<string, string> = { 'mugda-w7': 'Mugda Ward 7' }
+const AGENCIES: Record<string, string> = { 'baitul-safar': 'Baitul Safar' }
+
+/** Privacy and consent (FR-REG-05, FR-FAM-02, NFR-PRV-01): what this person has agreed to share, with whom,
+ *  and a switch to withdraw each one. Shows the "growing up" note for minors. */
+export function AdultScreen() {
+  const { back, d, lang, notify, selected } = useApp()
+  const { raw, people, meId, live } = useFamily()
+  const a = d.accessS
+  // Manage the selected person if I may, otherwise my own record.
+  const member = raw?.members.find(m => m.tika_id === selected.id)
+  const target = member && (member.access === 'self' || member.access === 'manage') ? member.tika_id : meId
+  const person = people.find(p => p.id === target) ?? selected
+  const years = raw?.members.find(m => m.tika_id === target)?.age_years ?? person.ageYears ?? 99
+  const [consents, setConsents] = useState<ConsentOut[] | null>(null)
+  const [error, setError] = useState('')
+
+  const load = useCallback(() => {
+    if (!live) return
+    api<ConsentOut[]>('family', `/persons/${target}/consents`).then(setConsents).catch(() => setError(a.needManage))
+  }, [target, live, a.needManage])
+  useEffect(load, [load])
+
+  const label = (c: ConsentOut) => {
+    const [kind, id] = c.granted_to.split(/:(.*)/s)
+    if (c.scope === 'family_share') return a.family
+    if (kind === 'clinic') return t(a.clinic, { name: CLINICS[id] ?? id }, lang)
+    if (kind === 'agency') return t(a.agency, { name: AGENCIES[id] ?? id }, lang)
+    const name = people.find(p => p.id === id)?.name ?? id
+    return t(c.scope === 'manage' ? a.manages : a.views, { name }, lang)
+  }
+
+  async function toggle(c: ConsentOut) {
+    setError('')
+    try {
+      if (!c.withdrawn_at) {
+        await api('family', `/consents/${c.id}`, { method: 'DELETE' })
+        notify(a.withdrawOk)
+      } else {
+        await api('family', '/consents', { method: 'POST', body: JSON.stringify({ tika_id: target, scope: c.scope, granted_to: c.granted_to }) })
+        notify(a.grantOk)
+      }
+      load()
+    } catch (e) { setError(e instanceof ApiError && e.status ? e.message : d.regS.offline) }
+  }
+
+  // Show each (scope, granted_to) once: the active row if there is one, else the latest withdrawn row.
+  const rows = Object.values((consents ?? []).reduce<Record<string, ConsentOut>>((acc, c) => {
+    const k = `${c.scope}|${c.granted_to}`
+    if (!acc[k] || !c.withdrawn_at) acc[k] = c
+    return acc
+  }, {}))
+
+  return <main className="content narrow"><PageTitle eyebrow={a.eyebrow} title={a.title} subtitle={a.subtitle} back={back('family')}/>
+    <Card className="adult-card">
+      <div className="adult-hero"><div className="person-avatar big lavender">{initials(person.name)}</div><span><b>{person.name}</b><small>{person.relation} · {person.age}{years >= 1 ? ` ${d.ageYearsSuffix}` : ''}{years < 18 ? ` · ${t(a.turns18, { n: 18 - years }, lang)}` : ''}</small></span>{years < 18 && <span className="adult-badge">{a.growing}</span>}</div>
+      {years < 18 && <div className="adult-info"><ShieldCheck size={18}/><span><b>{a.at18}</b><small>{a.at18Text}</small></span></div>}
+      <h3>{a.current}</h3>
+      {live && consents?.length === 0 && <p className="muted-copy">{a.none}</p>}
+      {rows.map(c => {
+        const personScope = c.scope === 'manage' || c.scope === 'view'
+        return <label className="access-toggle" key={c.id}><span><b>{label(c)}</b><small>{c.withdrawn_at ? t(a.withdrawn, { date: fmtDate(c.withdrawn_at.slice(0, 10), lang) }, lang) : t(a.since, { date: fmtDate(c.granted_at.slice(0, 10), lang) }, lang)}</small></span>
+          <input type="checkbox" checked={!c.withdrawn_at} disabled={!!c.withdrawn_at && personScope} onChange={() => toggle(c)} aria-label={label(c)}/></label>
+      })}
+      {error && <div className="review-warning error" role="alert"><AlertTriangle size={16}/> {error}</div>}
+    </Card></main>
+}

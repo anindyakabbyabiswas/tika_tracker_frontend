@@ -1,0 +1,112 @@
+// Generates src/theme-dark.css from src/styles.css.
+// Every rule that sets a colour is copied under :root[data-theme="dark"] with the
+// colour remapped by its role (text, surface, border, shadow). Hand-tuned fixes
+// live in src/theme-dark-overrides.css, which loads after this file.
+// Runs automatically before `npm run dev` and `npm run build`.
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const src = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8').replace(/@(tailwind|import)[^;{]*;/g, '')
+const PREFIX = ':root[data-theme="dark"]'
+
+const hexToRgb = h => {
+  h = h.replace('#', '')
+  if (h.length === 3 || h.length === 4) h = [...h].map(c => c + c).join('')
+  return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1 }
+}
+const toHsl = ({ r, g, b }) => {
+  r /= 255; g /= 255; b /= 255
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2
+  let h = 0, s = 0
+  if (max !== min) {
+    const d = max - min
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+    h *= 60
+  }
+  return { h, s: s * 100, l: l * 100 }
+}
+const hsl = (h, s, l, a = 1) => a < 1 ? `hsla(${h.toFixed(0)},${s.toFixed(0)}%,${l.toFixed(1)}%,${a.toFixed(2)})` : `hsl(${h.toFixed(0)},${s.toFixed(0)}%,${l.toFixed(1)}%)`
+
+function map(rgb, role) {
+  const { h, s, l } = toHsl(rgb)
+  const chroma = Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b)
+  const a = rgb.a
+  const accent = s > 40 && l > 28 && l < 70
+  if (role === 'shadow') return l < 35 ? `rgba(0,0,0,${Math.min(1, a * 2.2).toFixed(2)})` : hsl(h, s, Math.min(l + 6, 70), a)
+  if (role === 'text') {
+    if (l >= 88) return hsl(h, s, l, a)                    // light text sits on accent fills: keep
+    if (accent) return hsl(h, Math.min(s, 80), Math.min(l + 16, 74), a)
+    if (l < 40) return hsl(h, Math.min(s, 30), 90 - l * 0.2, a)   // headings / body
+    return hsl(h, Math.min(s, 22), Math.min(78, l + 13), a)        // muted text
+  }
+  if (role === 'border') {
+    if (l >= 80) return chroma >= 15 ? hsl(h, 40, 30, a) : hsl(h, Math.min(s, 25), 22 + (100 - l) * 0.35, a)
+    if (l < 40) return hsl(h, Math.min(s, 30), l + 22, a)
+    return hsl(h, s, l, a)
+  }
+  // surfaces
+  if (l >= 85) {
+    if (chroma <= 2) return hsl(214, 30, 14.5, a)          // white cards
+    if (chroma >= 15) return hsl(h, Math.min(s, 50), 19, a) // tinted chips and badges
+    if (l >= 96.5) return hsl(214, 36, 9.5, a)             // page background
+    return hsl(h, Math.min(s, 25), 17 + (100 - l) * 0.45, a) // subtle panels and tracks
+  }
+  if (l < 45) return hsl(h, s, Math.min(l + 12, 34), a)    // dark fills (toast, active tabs)
+  return hsl(h, s, l, a)                                   // accent fills (buttons, bars)
+}
+
+const COLOR = /#[0-9a-fA-F]{3,8}\b|\bwhite\b|rgba?\([^)]*\)/g
+const parseColor = c => {
+  if (c === 'white') return { r: 255, g: 255, b: 255, a: 1 }
+  if (c.startsWith('#')) return hexToRgb(c)
+  const [r, g, b, a = 1] = c.match(/[\d.]+/g).map(Number)
+  return { r, g, b, a }
+}
+const roleOf = prop => prop === 'color' || prop === 'fill' || prop === 'accent-color' || prop === 'caret-color' ? 'text'
+  : /shadow/.test(prop) ? 'shadow' : /border|outline|stroke/.test(prop) ? 'border' : 'surface'
+
+function darkDecls(body) {
+  const out = []
+  for (const decl of body.split(';')) {
+    const i = decl.indexOf(':')
+    if (i < 0) continue
+    const prop = decl.slice(0, i).trim(), val = decl.slice(i + 1).trim()
+    if (!COLOR.test(val)) { COLOR.lastIndex = 0; continue }
+    COLOR.lastIndex = 0
+    out.push(`${prop}:${val.replace(COLOR, c => map(parseColor(c), roleOf(prop)))}`)
+  }
+  return out.join(';')
+}
+const prefix = sel => sel.split(',').map(x => {
+  x = x.trim()
+  if (x === ':root' || x === 'html') return PREFIX
+  if (x.startsWith(':root')) return PREFIX + x.slice(5)
+  return `${PREFIX} ${x}`
+}).join(',')
+
+function walk(css) {
+  let out = '', i = 0
+  while (i < css.length) {
+    const open = css.indexOf('{', i)
+    if (open < 0) break
+    const head = css.slice(i, open).trim()
+    if (head.startsWith('@')) {
+      let depth = 1, j = open + 1
+      while (j < css.length && depth) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++ }
+      if (head.startsWith('@media')) { const inner = walk(css.slice(open + 1, j - 1)); if (inner) out += `${head}{${inner}}\n` }
+      i = j; continue
+    }
+    const close = css.indexOf('}', open)
+    const body = css.slice(open + 1, close)
+    if (!head.includes('data-theme')) {
+      const sel = head.replace(/\/\*[\s\S]*?\*\//g, '').trim()
+      const d = darkDecls(body)
+      if (sel && d) out += `${prefix(sel)}{${d}}\n`
+    }
+    i = close + 1
+  }
+  return out
+}
+
+writeFileSync(new URL('../src/theme-dark.css', import.meta.url), `/* AUTO-GENERATED by scripts/gen-dark.mjs from styles.css. Do not edit; put fixes in theme-dark-overrides.css. */\n${PREFIX}{color-scheme:dark}\n` + walk(src))
+console.log('theme-dark.css generated')
