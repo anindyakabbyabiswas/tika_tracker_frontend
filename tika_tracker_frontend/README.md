@@ -2,7 +2,7 @@
 
 Tika Tracker is a family vaccination record and reminder service concept for Bangladesh. This frontend-only prototype shows how families can keep vaccine records together, receive Bangla and English reminders, and let a clinic confirm a dose with a QR code. It is designed as a lightweight, mobile-first family app with a desktop clinic view.
 
-**Static Round 1 mockup – all data is sample data; backend, database and AI are built Dec 11–20**
+**Final-round build: runs on the Tika Tracker API (`tika_tracker_backend`). All data is synthetic.**
 
 ## Screens
 
@@ -49,7 +49,7 @@ The app talks only to the Tika Tracker API (`tika_tracker_backend`, set with `VI
 ## Tools and libraries used
 
 - AI tools used to write code: OpenAI ChatGPT (Codex) for the Round 1 UI; Anthropic Claude Code (Claude Opus 5.5) for the final-round build
-- AI models used by the running app (through the backend): see `tika_tracker_backend/README.md`
+- AI models used by the running app (through the backend): see the [AI disclosure](../README.md#ai-disclosure)
 - React and React DOM
 - Vite
 - TypeScript
