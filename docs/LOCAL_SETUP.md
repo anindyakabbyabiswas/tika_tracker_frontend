@@ -92,6 +92,23 @@ ollama pull qwen2.5vl:3b        # about 3 GB, one time
 
 This model reads the child's name from the card header on the Mac, so the name never goes to an external AI API. If Ollama is down, the API falls back to Tesseract (`ben+eng`), and after that to manual entry.
 
+### Check every provider
+
+```bash
+cd tika_tracker_backend && .venv/bin/python -m scripts.check_providers
+```
+
+This prints OK or FAIL for Gemini (answer model and fast model), the embeddings, the OpenRouter fallback, Ollama and Tesseract. It never prints a key. The free OpenRouter model often returns 429 (rate-limited by OpenRouter itself); that only matters if Gemini also fails.
+
+### Ask Tika knowledge base
+
+Ask Tika answers **only** from documents a reviewer has approved. Until some are ingested it replies "please ask your clinic" (and still shows the emergency message for danger signs).
+
+1. Put each reviewed source in `kb/docs/` as `.md`, `.txt` or `.html` (copy the text out of a PDF).
+2. Add an entry for it to `kb/sources.yaml`: id, file, title, url, publisher, language, version date and **reviewer** (files with no reviewer are refused).
+3. Run `.venv/bin/python -m app.rag.ingest`. This writes to the shared Supabase database, so tell the team first. Run it again whenever a file changes; old chunks are retired, not deleted.
+4. Run `.venv/bin/python -m scripts.eval_rag` to check safety routing, recall@5 and latency (see `kb/eval/README.md`).
+
 ## 5. Test database (for `pytest` only)
 
 ```bash
@@ -138,6 +155,8 @@ Quick check: <http://localhost:8000/ready> should return `{"status":"ready","dat
 | Slow pages (~0.5 s) | Normal: each request makes several round trips to Mumbai. |
 | Card name not pre-filled | Ollama is not running (`brew services start ollama`). Type the name instead. |
 | Gemini errors | The OpenRouter fallback takes over; if both fail, the cached answers and the seeded scan result are used. |
+| Ask Tika says "not available right now" | Both Gemini and OpenRouter failed. Questions asked earlier still get their saved (cached) answer; the emergency message and call buttons always work, because they need no AI. |
+| Emergency SMS not received | In the demo, SMS goes only to the on-screen SMS log (reminders table); no real phone gets it. |
 
 ## Demo accounts (synthetic data)
 

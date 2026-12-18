@@ -52,6 +52,9 @@ class Settings(BaseSettings):
 
     # RAG
     rag_relevance_threshold: float = 0.5
+    # Ask Tika emergency card (FR-AST-04). Bangladesh: 999 national emergency; 16263 Shastho Batayon health line.
+    emergency_number: str = "999"
+    health_helpline: str = "16263"
 
     @field_validator(*_SECRETS)
     @classmethod
