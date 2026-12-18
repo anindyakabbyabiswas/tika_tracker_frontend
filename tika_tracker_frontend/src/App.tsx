@@ -1,6 +1,7 @@
 import { Building2, CheckCircle2, CreditCard, Plane, ShieldCheck, Stethoscope } from 'lucide-react'
 import { BottomNav, Header } from './components/Shell'
-import { AgencyPortal, EmployerPortal } from './screens/Partners'
+import { EmployerPortal } from './screens/Partners'
+import { AgencyScreen } from './screens/AgencyScreen'
 import { AppProvider, useApp } from './app/AppContext'
 import { FamilyProvider } from './app/FamilyData'
 import { Modals } from './app/Modals'
@@ -47,7 +48,7 @@ function Shell() {
     {screen === 'adult' && <AdultScreen/>}
     {partnerScreen && <div className="portal-tabs-wrap"><nav className="portal-tabs" aria-label="Partner portals">{([['clinic',Stethoscope],['employer',Building2],['agency',Plane],['billing',CreditCard],['admin',ShieldCheck]] as const).map(([id,Icon]) => <button key={id} className={screen===id?'active':''} aria-current={screen===id?'page':undefined} onClick={() => go(id)}><Icon size={16}/>{d.portalS[id]}</button>)}</nav></div>}
     {screen === 'employer' && <EmployerPortal notify={notify}/>}
-    {screen === 'agency' && <AgencyPortal notify={notify}/>}
+    {screen === 'agency' && <AgencyScreen/>}
     {screen === 'clinic' && <ClinicScreen/>}
     {screen === 'billing' && <BillingScreen/>}
     {screen === 'admin' && <AdminScreen/>}

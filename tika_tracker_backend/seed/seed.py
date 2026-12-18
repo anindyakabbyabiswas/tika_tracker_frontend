@@ -171,6 +171,27 @@ ADMINS = [("admin", "super_admin", "Tika admin"), ("admin_verify", "verification
           ("admin_finance", "finance_officer", "Finance officer"), ("admin_content", "content_reviewer", "Content reviewer (doctor)")]
 
 
+TRAVELLER_IDS = ["TT-6512-1180", "TT-6803-2291", "TT-7104-0057", "TT-7709-3318", "TT-8202-4410", "TT-5408-7765",
+                 "TT-7406-5521", "TT-7406-1123", "TT-7911-2208", "TT-8705-9931"]
+
+
+def traveller_phone(i: int) -> str:
+    """Synthetic mobile numbers for the sample pilgrims, so agency reminders reach the on-screen SMS log."""
+    return f"01700000{400 + i}"
+
+
+def backfill_traveller_phones(db: Session) -> int:
+    """--orgs-only: give the sample pilgrims their synthetic phone where an older seed left it empty. Wipes nothing."""
+    n = 0
+    for i, tid in enumerate(TRAVELLER_IDS):
+        p = db.scalar(select(Person).where(Person.tika_id == tid))
+        if p is not None and p.phone_enc is None:
+            phone = traveller_phone(i)
+            p.phone_enc, p.phone_hash = encrypt_phone(phone), phone_lookup_hash(phone)
+            n += 1
+    return n
+
+
 def seed_billing(db: Session) -> dict:
     """UC-6 demo state, added only where missing (safe on the shared cloud DB with --orgs-only):
     plan catalogue; the four admin roles; Mugda General staff (the clinic that will pay by bank draft);
@@ -356,9 +377,9 @@ def seed(db: Session) -> dict:
         ("umrah-feb", "Morium Nesa", "মরিয়ম নেসা", 47, "TT-7911-2208", (date(2025, 12, 20), "conjugate"), date(2026, 11, 2), True),
         ("umrah-feb", "Tariqul Islam", "তরিকুল ইসলাম", 39, "TT-8705-9931", None, None, True),
     ]
-    for gid, en, bn, age, tid, acwy, flu, ok in travellers:
+    for i, (gid, en, bn, age, tid, acwy, flu, ok) in enumerate(travellers):
         t = person(db, tid, en, bn, years_ago(today, age, 50), "F" if en.split()[0] in ("Rahima", "Hasina", "Fatema", "Selina", "Morium") else "M",
-                   clinic=None, area="Dhaka")
+                   phone=traveller_phone(i), clinic=None, area="Dhaka")
         db.flush()
         db.add(TravelMember(group_id=gid, person_id=t.id))
         if acwy:
@@ -381,7 +402,8 @@ if __name__ == "__main__":
     import sys
     with SessionLocal() as session:
         if "--orgs-only" in sys.argv:  # adds missing demo organisations, plans, admin roles; wipes nothing
-            print({"organizations_added": seed_organizations(session), **seed_billing(session)})
+            print({"organizations_added": seed_organizations(session), **seed_billing(session),
+                   "traveller_phones_added": backfill_traveller_phones(session)})
             session.commit()
         else:
             print(seed(session))

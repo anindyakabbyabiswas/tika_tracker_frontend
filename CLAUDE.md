@@ -178,7 +178,13 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   billing desk 01700000110 (clinic). Ward 7 is on a paid Clinic plan, Baitul Safar on a complimentary pilot, Kamalapur
   is pending with a sample licence PDF. The frontend keeps one demo session per account side by side (`Session` in
   `src/api/client.ts`); Admin has a role switcher and Plan & billing an "acting as" switcher (demo only).
-- Next: agency portal on live data, campaign creation in admin (FR-NEW-02), PWA.
+- Agency portal (FR-REC-02) done (`app/routers/agency.py`, all routes `require_org_approved("agency")`):
+  `GET /agencies/{id}/groups` (counts only), `GET /agencies/{id}/groups/{group_id}` (pilgrims in the group who have an
+  active `agency_status` consent for this agency; status from `rules.engine.check_hajj` and the rules file, plus ACWY
+  date/product/valid-until and "flu within the yearly interval"; those who did not share are only counted; each row
+  audited), `POST .../remind` (SMS to the not-ready pilgrim's alert contacts, once per pilgrim per group per day;
+  ready, unshared and other-group ids skipped). Screen `src/screens/AgencyScreen.tsx`; the employer portal stays sample data.
+- Next: campaign creation in admin (FR-NEW-02), PWA.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout

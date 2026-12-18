@@ -110,3 +110,15 @@ export type AdminOverview = {
   mrr: number; payments_waiting: number; payments_rejected: number; sms_sent_30d: number; sms_cost_30d: number; open_handoffs: number; grants_ending_7d: number
 }
 export type PersonFound = { tika_id: string; name: LocalisedName; birth_year: number; has_account: boolean; family_links: number; consents: number; plan: SubscriptionOut | null }
+
+// ---------- Pilgrimage agency portal (FR-REC-02) ----------
+export type HajjStatus = 'ready' | 'missing' | 'expired' | 'late'
+export type AgencyGroup = { id: string; label: string; departs: string; size: number; deadline: string; days_left: number; on_record: number; shared: number }
+export type HajjRule = { rules_version: string; conjugate_years: number; polysaccharide_years: number; min_days_before_arrival: number }
+export type AgencyOverview = { agency: { id: string; name: string; licence: string | null; today: string }; rule: HajjRule; groups: AgencyGroup[] }
+export type TravellerRow = {
+  tika_id: string; name: LocalisedName; age_years: number; status: HajjStatus
+  acwy_given: string | null; acwy_product: 'conjugate' | 'polysaccharide' | null; valid_until: string | null; flu_recent: boolean
+}
+export type GroupDetail = { group: AgencyGroup; ready: number; not_ready: number; not_shared: number; rows: TravellerRow[] }
+export type TravelNudgeOut = { people: number; sms: number; no_contact: number; skipped: number }

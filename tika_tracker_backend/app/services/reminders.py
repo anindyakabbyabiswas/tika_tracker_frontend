@@ -212,3 +212,17 @@ def send_handoff_answer(db: Session, p: Person | None, to_list: list[Person], ha
     return sum(send_once(db, Reminder(person_id=(p or to).id, recipient_id=to.id, channel="sms", kind="handoff_answer",
                                       send_at=now, body_en=en, body_bn=bn, dedupe_key=f"handoff_answer:{handoff_id}:{to.id}"))
                for to in to_list)
+
+
+def send_travel_nudge(db: Session, p: Person, group_id: str, group_label: str, deadline: date, agency_name: str,
+                      to_list: list[Person], today: date, now: datetime) -> int:
+    """Agency staff remind a pilgrim who is not ready for travel. At most one per pilgrim per group per recipient per day."""
+    v = vaccine_name("MEN_ACWY")
+    en = (f"Tika Tracker: {_first(p.name_en)} needs the {v.en} vaccine for {group_label} by {deadline.strftime('%d %b %Y')}. "
+          f"Please visit a vaccine centre. ({agency_name})")
+    bn = (f"টিকা ট্র্যাকার: {group_label}-এর জন্য {_first(p.name_bn)}-এর {v.bn} টিকা {_bn(deadline.strftime('%d/%m/%Y'))}-এর মধ্যে "
+          f"প্রয়োজন। অনুগ্রহ করে টিকাকেন্দ্রে যান। ({agency_name})")
+    return sum(send_once(db, Reminder(person_id=p.id, recipient_id=to.id, channel="sms", kind="travel_nudge",
+                                      vaccine_code="MEN_ACWY", due_date=deadline, send_at=now, body_en=en, body_bn=bn,
+                                      dedupe_key=f"travel_nudge:{p.id}:{group_id}:{today}:{to.id}"))
+               for to in to_list)

@@ -179,6 +179,15 @@ To repeat the rehearsal without wiping anything else, a finance officer can revo
 a full reset of the demo state is `python -m seed.seed` (wipes the shared cloud data: tell the team first). New
 installs that already have data: `python -m seed.seed --orgs-only` adds the plans, admin roles and billing demo rows.
 
+### Pilgrimage agency portal
+
+**Partner portals → Pilgrimage agency** (Baitul Safar). The Umrah group shows first (it departs first); open **Hajj
+2027 · Group A**: 7 of 8 pilgrims shared their status (Selina did not, so she is only counted). The status comes from
+the rules engine: Golam, Fatema and Abdul are ready, Rahima's polysaccharide dose and Anwar's 2022 conjugate dose have
+lapsed, Hasina and Nurul have no dose. **Remind 4 not ready** sends SMS to each pilgrim's alert contacts (see the SMS
+log; a second press the same day sends nothing). **Certificate** on a ready row opens the ACWY proof with the QR. The sample pilgrims have synthetic phones 01700000400–409 (an older
+cloud seed gets them from `python -m seed.seed --orgs-only`, which wipes nothing).
+
 ### If something fails on stage
 
 | Symptom | Cause / fix |
