@@ -33,7 +33,7 @@ export function Header({ theme, toggleTheme, lang, setLang, onHome, mode, page, 
       </button>)}
     </nav>}
     <div className="header-right">
-      {mode === 'clinic' && <span className="clinic-chip">{page === 'employer' ? 'Meghna Knitwear Ltd' : page === 'agency' ? 'Baitul Safar Hajj & Umrah' : 'Mugda Ward 7 Clinic'}</span>}
+      {mode === 'clinic' && page !== 'billing' && <span className="clinic-chip">{page === 'employer' ? 'Meghna Knitwear Ltd' : page === 'agency' ? 'Baitul Safar Hajj & Umrah' : page === 'admin' ? 'Tika Tracker admin' : 'Mugda Ward 7 Clinic'}</span>}
       {mode === 'family' && <button className="mode-switch" title={d.clinicView} aria-label={d.clinicView} onClick={() => navigate('clinic')}><Stethoscope size={15}/><span className="mode-long">{d.clinicView}</span><ArrowRight size={13}/></button>}
       {mode === 'clinic' && <button className="mode-switch" title={d.familyApp} aria-label={d.familyApp} onClick={() => navigate('home')}><House size={15}/><span className="mode-long">{d.familyApp}</span><ArrowRight size={13}/></button>}
       <button className="theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>{theme === 'dark' ? <Sun size={17}/> : <Moon size={17}/>}</button>

@@ -17,10 +17,11 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.db import SessionLocal
-from app.models import (Account, Agency, DemoSimRegistry, Campaign, Clinic, Consent, Course, Dose, Organization, Permission, Person, Relationship,
+from app.models import (Account, AdminUser, Agency, Invoice, OrgDocument, Payment, Plan, Subscription, DemoSimRegistry, Campaign, Clinic, Consent, Course, Dose, Organization, Permission, Person, Relationship,
                         TravelGroup, TravelMember)
 from app.rules.engine import CourseInfo, GivenDose, Subject, compute_schedule, load_rules
 from app.security import encrypt_phone, hash_identifier, phone_lookup_hash
+from app.services.billing import seed_plans
 
 RULES_VERSION = load_rules()["version"]
 WARD = "Mugda Ward 7"
@@ -28,10 +29,13 @@ W7, MCH = "mugda-w7", "mugda-mch"
 
 # Synthetic phone numbers. Only the "log" SMS provider is used with these.
 PHONES = {"rina": "01700000001", "karim": "01700000002", "abdul": "01700000003",
-          "clinic": "01700000100", "agency": "01700000200", "admin": "01700000300"}
+          "clinic": "01700000100", "agency": "01700000200", "admin": "01700000300",
+          # UC-6: the other admin roles, and staff of the second clinic (the paying one)
+          "admin_verify": "01700000301", "admin_finance": "01700000302", "admin_content": "01700000303",
+          "clinic2": "01700000110"}
 
 # Tables wiped on reseed. audit_log is append-only and kept; kb_* and assistant_log are kept too.
-WIPE = ["verification_decision", "org_document", "organization", "demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
+WIPE = ["payment", "invoice", "subscription", "plan", "admin_user", "verification_decision", "org_document", "organization", "demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
         "consent", "permission", "relationship", "otp", "account", "person", "agency", "clinic", "app_setting"]
 
 
@@ -142,6 +146,85 @@ def seed_organizations(db: Session) -> int:
     db.flush()
     return len(new)
 
+def sample_licence_pdf(title: str, lines: list[str]) -> bytes:
+    """A one-page synthetic PDF (no real document): the stand-in licence the verification officer opens."""
+    def esc(t: str) -> str:
+        return t.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    body = "BT /F1 20 Tf 60 760 Td (" + esc(title) + ") Tj /F1 12 Tf"
+    for ln in lines:
+        body += " 0 -26 Td (" + esc(ln) + ") Tj"
+    body += " ET"
+    objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+            f"<< /Length {len(body)} >>\nstream\n{body}\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offsets = "%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out.encode()))
+        out += f"{i} 0 obj\n{o}\nendobj\n"
+    xref = len(out.encode())
+    out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+    return out.encode()
+
+
+ADMINS = [("admin", "super_admin", "Tika admin"), ("admin_verify", "verification_officer", "Verification officer"),
+          ("admin_finance", "finance_officer", "Finance officer"), ("admin_content", "content_reviewer", "Content reviewer (doctor)")]
+
+
+def seed_billing(db: Session) -> dict:
+    """UC-6 demo state, added only where missing (safe on the shared cloud DB with --orgs-only):
+    plan catalogue; the four admin roles; Mugda General staff (the clinic that will pay by bank draft);
+    Ward 7 on a paid Clinic plan; Baitul Safar on a complimentary pilot; Kamalapur's licence for the officer to check."""
+    added = {"plans": seed_plans(db), "admins": 0}
+    today = clock.today(db)
+
+    def acc_for(key: str, role: str, name: str, **kw) -> Account:
+        a = db.scalar(select(Account).where(Account.phone_hash == phone_lookup_hash(PHONES[key])))
+        if a is None:
+            a = Account(phone_hash=phone_lookup_hash(PHONES[key]), role=role, display_name=name, **kw)
+            db.add(a)
+            db.flush()
+        return a
+
+    for key, admin_role, name in ADMINS:
+        a = acc_for(key, "admin", name)
+        if db.get(AdminUser, a.id) is None:
+            db.add(AdminUser(account_id=a.id, admin_role=admin_role))
+            added["admins"] += 1
+    acc_for("clinic2", "clinic", "Mugda General billing desk", clinic_id="mugda-gen")
+    finance = acc_for("admin_finance", "admin", "Finance officer")
+    orgs = {o.name: o for o in db.scalars(select(Organization))}
+
+    def has_plan(org: Organization) -> bool:
+        return db.scalar(select(Subscription.id).where(Subscription.owner_org_id == org.id)) is not None
+
+    w7, bs = orgs.get("Mugda Ward 7 Clinic"), orgs.get("Baitul Safar Hajj & Umrah")
+    if w7 and not has_plan(w7):
+        plan = db.get(Plan, ("clinic", 1))
+        sub = Subscription(owner_org_id=w7.id, plan_code="clinic", plan_version=1, state="active", source="payment",
+                           period_start=today - timedelta(days=12), period_end=today + timedelta(days=18))
+        db.add(sub)
+        db.flush()
+        inv = Invoice(number="TT-INV-SAMPLE-0007", subscription_id=sub.id, amount_paisa=plan.price_paisa, status="paid",
+                      created_by=finance.id)
+        db.add(inv)
+        db.flush()
+        db.add(Payment(invoice_id=inv.id, method="bank_draft", reference_id="SAMPLE-PO-0007", amount_paisa=plan.price_paisa,
+                       paid_on=today - timedelta(days=12), status="verified", verified_by=finance.id))
+    if bs and not has_plan(bs):
+        db.add(Subscription(owner_org_id=bs.id, plan_code="pilgrimage", plan_version=1, state="active", source="admin_grant",
+                            period_start=today, granted_by=finance.id, grant_reason="pilot", grant_ends_at=today + timedelta(days=60)))
+    kp = orgs.get("Kamalapur Community Clinic")
+    if kp and db.scalar(select(OrgDocument.id).where(OrgDocument.org_id == kp.id)) is None:
+        pdf = sample_licence_pdf("SAMPLE FACILITY LICENCE", [
+            "Synthetic demo document - not a real licence.", f"Facility: {kp.name}", f"Licence no: {kp.licence_no}",
+            "Address: Kamalapur, Dhaka", "Issued by: (sample) Directorate General of Health Services"])
+        db.add(OrgDocument(org_id=kp.id, kind="facility_licence", file_name="kamalapur-licence-sample.pdf", mime="application/pdf",
+                           size_bytes=len(pdf), content=pdf))
+    db.flush()
+    return added
+
+
 def seed(db: Session) -> dict:
     random.seed(21)  # same data every run
     db.execute(text("truncate " + ", ".join(f"tika.{t}" for t in WIPE) + " cascade"))
@@ -219,6 +302,8 @@ def seed(db: Session) -> dict:
     account(db, PHONES["clinic"], "clinic", "Mugda Ward 7 care team", clinic=W7)
     account(db, PHONES["agency"], "agency", "Baitul Safar staff", agency="baitul-safar")
     account(db, PHONES["admin"], "admin", "Tika admin")
+    db.flush()
+    seed_billing(db)
     # Synthetic stand-in for the government SIM registry: each household adult's phone is registered to their NID.
     for key, nid in (("rina", "4612049871"), ("karim", "1988269451234"), ("abdul", "19592694511054321")):
         db.add(DemoSimRegistry(phone_hash=phone_lookup_hash(PHONES[key]), nid_hash=hash_identifier("nid", nid)))
@@ -295,8 +380,8 @@ def seed(db: Session) -> dict:
 if __name__ == "__main__":
     import sys
     with SessionLocal() as session:
-        if "--orgs-only" in sys.argv:  # adds missing demo organisations, wipes nothing
-            print({"organizations_added": seed_organizations(session)})
+        if "--orgs-only" in sys.argv:  # adds missing demo organisations, plans, admin roles; wipes nothing
+            print({"organizations_added": seed_organizations(session), **seed_billing(session)})
             session.commit()
         else:
             print(seed(session))

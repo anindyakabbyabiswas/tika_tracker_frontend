@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     # SMS (FR-REM-01): "log" always records to the reminder table; "twilio" also sends
     sms_provider: str = "log"
+    sms_cost_bdt: float = 0.35  # estimate per SMS for the admin overview; set to your gateway's rate
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_from: str = ""

@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionLocal, engine
-from app.routers import assistant, auth, clinic, consents, doses, me, persons, rabies, registration, relationships, reminders, scans
+from app.routers import admin, admin_billing, assistant, auth, billing, clinic, consents, doses, me, persons, rabies, registration, relationships, reminders, scans
 
 log = logging.getLogger("tika")
 settings = get_settings()
@@ -45,6 +45,15 @@ def _reminder_job() -> None:
                 log.info("reminder cycle sent %d", sent)
     except Exception as e:  # noqa: BLE001 - the job must keep running; type only, no record data
         log.error("reminder cycle failed: %s", type(e).__name__)
+    try:   # FR-BIL-13: grants and trials past their end date fall back (never touches safety features)
+        from app.services.billing import expire
+        with SessionLocal() as db:
+            n = expire(db)
+            db.commit()
+            if n:
+                log.info("plans ended: %d", n)
+    except Exception as e:  # noqa: BLE001
+        log.error("plan expiry failed: %s", type(e).__name__)
 
 
 app = FastAPI(
@@ -82,6 +91,9 @@ app.include_router(assistant.router)
 app.include_router(rabies.router)
 app.include_router(clinic.router)
 app.include_router(reminders.router)
+app.include_router(admin.router)
+app.include_router(admin_billing.router)
+app.include_router(billing.router)
 
 
 @app.get("/health")

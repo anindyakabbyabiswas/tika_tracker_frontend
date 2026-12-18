@@ -1,4 +1,4 @@
-import { Building2, CheckCircle2, Plane, Stethoscope } from 'lucide-react'
+import { Building2, CheckCircle2, CreditCard, Plane, ShieldCheck, Stethoscope } from 'lucide-react'
 import { BottomNav, Header } from './components/Shell'
 import { AgencyPortal, EmployerPortal } from './screens/Partners'
 import { AppProvider, useApp } from './app/AppContext'
@@ -16,6 +16,8 @@ import { AskScreen } from './screens/AskScreen'
 import { RemindersScreen } from './screens/RemindersScreen'
 import { AdultScreen } from './screens/AdultScreen'
 import { ClinicScreen } from './screens/ClinicScreen'
+import { BillingScreen } from './screens/BillingScreen'
+import { AdminScreen } from './screens/AdminScreen'
 import { DigitalCardScreen } from './screens/DigitalCardScreen'
 import { AlertsScreen } from './screens/AlertsScreen'
 import { AccountScreen } from './screens/AccountScreen'
@@ -27,8 +29,8 @@ export default function App() {
 }
 
 function Shell() {
-  const { screen, go, lang, setLang, theme, setTheme, notify, toast, setModal } = useApp()
-  const partnerScreen = screen === 'clinic' || screen === 'employer' || screen === 'agency'
+  const { d, screen, go, lang, setLang, theme, setTheme, notify, toast, setModal } = useApp()
+  const partnerScreen = screen === 'clinic' || screen === 'employer' || screen === 'agency' || screen === 'billing' || screen === 'admin'
   const familyScreen = familyScreens.includes(screen)
 
   return <div className="app-shell">
@@ -43,10 +45,12 @@ function Shell() {
     {screen === 'ask' && <AskScreen/>}
     {screen === 'reminders' && <RemindersScreen/>}
     {screen === 'adult' && <AdultScreen/>}
-    {partnerScreen && <div className="portal-tabs-wrap"><nav className="portal-tabs" aria-label="Partner portals">{([['clinic','Clinic',Stethoscope],['employer','Employer',Building2],['agency','Pilgrimage agency',Plane]] as const).map(([id,label,Icon]) => <button key={id} className={screen===id?'active':''} aria-current={screen===id?'page':undefined} onClick={() => go(id)}><Icon size={16}/>{label}</button>)}</nav></div>}
+    {partnerScreen && <div className="portal-tabs-wrap"><nav className="portal-tabs" aria-label="Partner portals">{([['clinic',Stethoscope],['employer',Building2],['agency',Plane],['billing',CreditCard],['admin',ShieldCheck]] as const).map(([id,Icon]) => <button key={id} className={screen===id?'active':''} aria-current={screen===id?'page':undefined} onClick={() => go(id)}><Icon size={16}/>{d.portalS[id]}</button>)}</nav></div>}
     {screen === 'employer' && <EmployerPortal notify={notify}/>}
     {screen === 'agency' && <AgencyPortal notify={notify}/>}
     {screen === 'clinic' && <ClinicScreen/>}
+    {screen === 'billing' && <BillingScreen/>}
+    {screen === 'admin' && <AdminScreen/>}
     {screen === 'digital' && <DigitalCardScreen/>}
     {screen === 'alerts' && <AlertsScreen/>}
     {screen === 'profile' && <AccountScreen/>}

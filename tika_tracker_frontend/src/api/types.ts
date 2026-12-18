@@ -81,3 +81,32 @@ export type ClinicOverview = {
 export type NudgeOut = { people: number; sms: number; no_contact: number; skipped: number }
 export type HandoffRow = { id: string; tika_id: string | null; name: LocalisedName | null; question: string; status: string; answer: string | null; created_at: string }
 export type HandoffAnswerOut = { id: string; status: string; sms: number }
+
+// Admin panel, plans and manual payments (UC-6). Amounts are in Taka.
+export type AdminRole = 'super_admin' | 'verification_officer' | 'finance_officer' | 'content_reviewer'
+export type PlanCode = 'family_plus' | 'clinic' | 'employer' | 'pilgrimage'
+export type GrantReason = 'pilot' | 'demo' | 'ngo_sponsor' | 'telco_sponsor' | 'hardship' | 'partner'
+export type PayMethod = 'bank_draft' | 'bank_transfer' | 'cheque' | 'mobile_wallet'
+export type SubState = 'trial' | 'pending_payment' | 'active' | 'past_due' | 'suspended' | 'cancelled'
+export type OrgStatus = 'pending' | 'info_requested' | 'approved' | 'rejected' | 'suspended'
+export type PlanOut = { code: PlanCode; version: number; name: string; price: number; unit: 'month' | 'worker_month' | 'traveller'; owner_type: string; active: boolean }
+export type SubscriptionOut = {
+  id: string; owner_kind: 'person' | 'org'; owner_name: string; owner_ref: string; plan_code: PlanCode; plan_name: string
+  state: SubState; source: 'payment' | 'invoice' | 'admin_grant' | 'trial'; period_start: string | null; period_end: string | null
+  grant_reason: GrantReason | null; grant_ends_at: string | null
+}
+export type PaymentBrief = { id: string; method: PayMethod; reference_id: string; amount: number; paid_on: string; status: 'submitted' | 'verified' | 'rejected'; reason: string | null; has_proof: boolean; created_at: string }
+export type PaymentRow = PaymentBrief & { invoice_id: string; invoice_number: string; invoice_amount: number; owner_name: string; plan_name: string }
+export type InvoiceOut = { id: string; number: string; owner_name: string; plan_code: PlanCode; plan_name: string; quantity: number; amount: number; status: 'open' | 'pending_verification' | 'paid' | 'void'; created_at: string; paid_at: string | null; payments: PaymentBrief[] }
+export type BillingMe = { owner_kind: 'person' | 'org'; owner_name: string; org_status: string | null; plan: SubscriptionOut | null; invoices: InvoiceOut[]; plans: PlanOut[] }
+export type OrgDoc = { id: string; kind: string; file_name: string | null; mime: string | null; size_bytes: number | null; uploaded_at: string }
+export type OrgOut = {
+  id: string; type: 'clinic' | 'employer' | 'agency'; name: string; address: string | null; contact_name: string; contact_phone_masked: string | null
+  licence_no: string | null; status: OrgStatus; created_at: string; plan: SubscriptionOut | null; documents: OrgDoc[]
+  decisions: { decision: string; reason: string | null; at: string }[]
+}
+export type AdminOverview = {
+  pending_orgs: number; info_requested_orgs: number; active_orgs: Record<string, number>; paying: number; granted: number; trials: number
+  mrr: number; payments_waiting: number; payments_rejected: number; sms_sent_30d: number; sms_cost_30d: number; open_handoffs: number; grants_ending_7d: number
+}
+export type PersonFound = { tika_id: string; name: LocalisedName; birth_year: number; has_account: boolean; family_links: number; consents: number; plan: SubscriptionOut | null }

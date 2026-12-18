@@ -163,18 +163,22 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   browser's BarcodeDetector (Chrome) or takes a typed ID, plus a "sample card (Rafi)" button for stage.
   Stage order: UC-3 fast-forward -> UC-5 (Rafi is in the list, confirm -> list drops by one) -> then **Reset clock**,
   which also deletes doses dated after the real today so the rehearsal repeats.
-- Next: UC-6 admin + billing, then agency portal, campaign/PWA.
-- Admin panel + billing MVP is now **Must** (UC-6, SRS 3.11 and 3.12; build after UC-3 and UC-5, about one day):
-  admin roles (super admin, verification officer, finance officer, content reviewer), phone OTP login (two-factor deferred);
-  `POST /orgs/apply` + verification queue with approve (optionally `{plan, mode: complimentary | trial, days}`),
-  reject with reason, request info; `POST /admin/subscriptions/grant` and `/revoke` (direct grant/upgrade, no payment);
-  plan catalogue; manual payment: `POST /billing/manual-payments` (payer submits method + transaction ID),
-  `POST /admin/payments/{id}/verify` and `/reject` (finance), `POST /admin/invoices/{id}/mark-paid` (finance records a
-  payment directly); `GET /admin/overview` (pending orgs, paying vs granted accounts, MRR,
-  payments awaiting verification and rejected payments, SMS cost, open hand-offs). When a grant or trial ends: families fall back to the free core,
-  organisations to pending payment. Admin screens: Overview, Organisations (queue + detail), People (search, no dose
-  data without a logged reason), Plans and grants, Payments. Tables: SRS section 5 (Organization, Subscription with
-  `source` = payment | invoice | admin_grant | trial, Upgrade_Request, Invoice, Payment, ...) in the `tika` schema.
+- UC-6 admin + billing done (SRS 3.11, 3.12). Tables `admin_user`, `plan` (versioned), `subscription` (one live per
+  owner; `source` payment | invoice | admin_grant | trial), `invoice`, `payment` (`(method, reference_id)` unique among
+  non-rejected payments, compared as letters+digits uppercased, so `PO-552901` = `po 552901`; a rejected reference can be
+  resubmitted; only the reference is stored); licence files and slips live in the DB (PDF/JPEG/PNG, checked by magic bytes, 2 MB).
+  Rules in `app/services/billing.py`; routers `admin.py` (overview, people search without dose data, org queue +
+  decision with optional complimentary/trial plan in the same transaction, licence view audited), `admin_billing.py`
+  (plans, grant/revoke/state, payments verify/reject, invoices mark-paid), `billing.py` (`/billing/me`, `/billing/invoices`,
+  `/billing/manual-payments`, `/orgs/apply`). Roles via `require_admin(...)` in `app/deps.py` (super admin passes all):
+  verification officer = orgs + people; finance = plans, grants, payments, people (+ reads the org list); content
+  reviewer = overview only. The scheduler job also ends grants/trials (`billing.expire`). Nothing in reminders, rabies
+  or the emergency path reads plan state (test: a suspended family still gets reminders).
+  Demo accounts (seed): admins 01700000300 super, …301 verification, …302 finance, …303 content reviewer; Mugda General
+  billing desk 01700000110 (clinic). Ward 7 is on a paid Clinic plan, Baitul Safar on a complimentary pilot, Kamalapur
+  is pending with a sample licence PDF. The frontend keeps one demo session per account side by side (`Session` in
+  `src/api/client.ts`); Admin has a role switcher and Plan & billing an "acting as" switcher (demo only).
+- Next: agency portal on live data, campaign creation in admin (FR-NEW-02), PWA.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout

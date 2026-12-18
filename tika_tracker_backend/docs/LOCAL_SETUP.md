@@ -163,6 +163,22 @@ fast-forward, so the whole story can run again.
 
 The reminder job runs inside the API every minute (`REMINDER_INTERVAL_SECONDS`, `RUN_SCHEDULER=true`). With `SMS_PROVIDER=log` (default) messages only appear in the SMS log; `twilio` also sends them (trial accounts: verified numbers only).
 
+### UC-6 on stage (admin approves, grants, verifies a payment)
+
+Open **Partner portals → Admin**. The overview shows 1 pending verification. Switch the role to **Verification
+officer** → **Organisations** → Kamalapur Community Clinic → **Open licence document** (sample PDF) → keep
+"Complimentary (free) · Clinic, 30 days" → **Approve**: the clinic is approved and on a 30-day pilot in one step.
+Switch to **Finance officer** → **People** → search `TT-2048-0312` → **Upgrade to Family Plus** → reason Pilot →
+**Grant plan**. Then open **Plan & billing** (acting as Mugda General Hospital) → **Get Clinic** → method Bank draft,
+reference e.g. `PO 552901`, amount 2000 → **Submit payment** ("pending verification"). Back in **Admin** as Finance
+officer → **Payments** → the row shows "matches invoice" → **Verify**: Mugda General's plan is Active, and the
+overview shows paying and granted accounts separately. Entering the same draft number again (even as `PO-552901`) is refused; a number the finance officer rejected can be
+submitted again after correcting it.
+
+To repeat the rehearsal without wiping anything else, a finance officer can revoke the grants in **Plans & grants**;
+a full reset of the demo state is `python -m seed.seed` (wipes the shared cloud data: tell the team first). New
+installs that already have data: `python -m seed.seed --orgs-only` adds the plans, admin roles and billing demo rows.
+
 ### If something fails on stage
 
 | Symptom | Cause / fix |
