@@ -32,7 +32,9 @@ PHONES = {"rina": "01700000001", "karim": "01700000002", "abdul": "01700000003",
           "clinic": "01700000100", "agency": "01700000200", "admin": "01700000300",
           # UC-6: the other admin roles, and staff of the second clinic (the paying one)
           "admin_verify": "01700000301", "admin_finance": "01700000302", "admin_content": "01700000303",
-          "clinic2": "01700000110"}
+          "clinic2": "01700000110",
+          # SRS 3.13: the Kamalapur applicant (signs in after approval) and the employer panel's HR contact
+          "clinic3": "01700000120", "employer": "01700000500"}
 
 # Tables wiped on reseed. audit_log is append-only and kept; kb_* and assistant_log are kept too.
 WIPE = ["payment", "invoice", "subscription", "plan", "admin_user", "verification_decision", "org_document", "organization", "demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
@@ -139,6 +141,8 @@ def seed_organizations(db: Session) -> int:
                      contact_phone_enc=encrypt_phone("01700000201"), licence_no="SAMPLE-HAJJ-0101", status="approved", agency_id="baitul-safar"),
         Organization(type="clinic", name="Kamalapur Community Clinic", address="Kamalapur, Dhaka", contact_name="Clinic in-charge",
                      contact_phone_enc=encrypt_phone("01700000103"), licence_no="SAMPLE-FAC-0031", status="pending"),
+        Organization(type="employer", name="Shapla Knitwear Ltd (sample)", address="Tejgaon, Dhaka", contact_name="HR manager",
+                     contact_phone_enc=encrypt_phone("01700000501"), licence_no="SAMPLE-TRADE-2210", status="approved"),
     ]
     have = set(db.scalars(select(Organization.name)).all())
     new = [o for o in rows if o.name not in have]
@@ -246,6 +250,51 @@ def seed_billing(db: Session) -> dict:
     return added
 
 
+# SRS 3.13 / FR-ACC-06: every seeded account is a real account (phone + password) marked demo.
+# (key, role, display name, organisation name for staff, admin role)
+DEMO_ACCOUNTS = [
+    ("rina", "family", "Rina Akter", None, None), ("karim", "family", "Karim Akter", None, None),
+    ("clinic", "clinic", "Mugda Ward 7 care team", "Mugda Ward 7 Clinic", None),
+    ("clinic2", "clinic", "Mugda General billing desk", "Mugda General Hospital", None),
+    ("clinic3", "clinic", "Kamalapur clinic in-charge", "Kamalapur Community Clinic", None),
+    ("employer", "employer", "Shapla Knitwear HR", "Shapla Knitwear Ltd (sample)", None),
+    ("agency", "agency", "Baitul Safar staff", "Baitul Safar Hajj & Umrah", None),
+    *[(key, "admin", name, None, admin_role) for key, admin_role, name in ADMINS],
+]
+
+
+def seed_accounts(db: Session) -> int:
+    """Makes every demo account a real sign-in: phone (encrypted), the demo password, demo flag and its organisation.
+    Adds missing accounts; never overwrites a password someone changed. Safe on the shared cloud DB (--orgs-only)."""
+    from app.config import get_settings
+    from app.security import hash_password
+    pw = hash_password(get_settings().demo_password)
+    orgs = {o.name: o for o in db.scalars(select(Organization))}
+    changed = 0
+    for key, role, name, org_name, admin_role in DEMO_ACCOUNTS:
+        phone = PHONES[key]
+        a = db.scalar(select(Account).where(Account.phone_hash == phone_lookup_hash(phone)))
+        org = orgs.get(org_name) if org_name else None
+        if a is None:
+            a = Account(phone_hash=phone_lookup_hash(phone), role=role, display_name=name)
+            db.add(a)
+        if a.password_hash is None:
+            a.password_hash = pw
+            changed += 1
+        a.phone_enc = a.phone_enc or encrypt_phone(phone)
+        a.is_demo = True
+        if org is not None and a.org_id is None and org.type == role:
+            a.org_id = org.id
+            if org.status == "approved":   # staff of an approved org also carry its directory link
+                a.clinic_id = a.clinic_id or (org.clinic_id if role == "clinic" else None)
+                a.agency_id = a.agency_id or (org.agency_id if role == "agency" else None)
+        db.flush()
+        if admin_role and db.get(AdminUser, a.id) is None:
+            db.add(AdminUser(account_id=a.id, admin_role=admin_role))
+    db.flush()
+    return changed
+
+
 def seed(db: Session) -> dict:
     random.seed(21)  # same data every run
     db.execute(text("truncate " + ", ".join(f"tika.{t}" for t in WIPE) + " cascade"))
@@ -325,6 +374,7 @@ def seed(db: Session) -> dict:
     account(db, PHONES["admin"], "admin", "Tika admin")
     db.flush()
     seed_billing(db)
+    seed_accounts(db)
     # Synthetic stand-in for the government SIM registry: each household adult's phone is registered to their NID.
     for key, nid in (("rina", "4612049871"), ("karim", "1988269451234"), ("abdul", "19592694511054321")):
         db.add(DemoSimRegistry(phone_hash=phone_lookup_hash(PHONES[key]), nid_hash=hash_identifier("nid", nid)))
@@ -403,7 +453,8 @@ if __name__ == "__main__":
     with SessionLocal() as session:
         if "--orgs-only" in sys.argv:  # adds missing demo organisations, plans, admin roles; wipes nothing
             print({"organizations_added": seed_organizations(session), **seed_billing(session),
-                   "traveller_phones_added": backfill_traveller_phones(session)})
+                   "traveller_phones_added": backfill_traveller_phones(session),
+                   "demo_accounts_ready": seed_accounts(session)})
             session.commit()
         else:
             print(seed(session))

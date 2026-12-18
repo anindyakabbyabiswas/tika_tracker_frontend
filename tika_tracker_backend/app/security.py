@@ -1,6 +1,8 @@
 """Identifier hashing, phone encryption and session tokens (FR-REG-03, NFR-SEC-02)."""
+import base64
 import hashlib
 import hmac
+import os
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -66,12 +68,63 @@ def hash_code(code: str) -> str:
     return hashlib.sha256((get_settings().jwt_secret + code).encode()).hexdigest()
 
 
-def issue_token(account_id: str, role: str) -> str:
+def password_version(changed_at: datetime | None) -> int:
+    """FR-ACC-07: tokens carry this; a password change moves it, so every older token stops matching."""
+    if changed_at is None:
+        return 0
+    return (changed_at - datetime(1970, 1, 1, tzinfo=timezone.utc)) // timedelta(microseconds=1)   # exact, no float
+
+
+def issue_token(account_id: str, role: str, pv: int = 0) -> str:
     s = get_settings()
     now = datetime.now(timezone.utc)
-    payload = {"sub": account_id, "role": role, "iat": now, "exp": now + timedelta(hours=s.jwt_ttl_hours)}
+    payload = {"sub": account_id, "role": role, "pv": pv, "iat": now, "exp": now + timedelta(hours=s.jwt_ttl_hours)}
     return jwt.encode(payload, s.jwt_secret, algorithm="HS256")
 
 
 def read_token(token: str) -> dict:
     return jwt.decode(token, get_settings().jwt_secret, algorithms=["HS256"], options={"require": ["exp", "sub"]})
+
+
+# ---------- passwords (SRS 3.13, NFR-SEC-06) ----------
+# scrypt from the standard library: salted, memory-hard, no extra dependency. Stored as
+# "scrypt$n$r$p$<salt b64>$<hash b64>" so the cost can be raised later without breaking old hashes.
+_SCRYPT_N, _SCRYPT_R, _SCRYPT_P, _SCRYPT_LEN = 2 ** 14, 8, 1, 32
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16)
+    dk = hashlib.scrypt(password.encode(), salt=salt, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=_SCRYPT_LEN)
+    return "$".join(["scrypt", str(_SCRYPT_N), str(_SCRYPT_R), str(_SCRYPT_P),
+                     base64.b64encode(salt).decode(), base64.b64encode(dk).decode()])
+
+
+def verify_password(password: str, stored: str | None) -> bool:
+    if not stored:
+        # Same work as a real check, so a missing account or password is not faster to detect.
+        hashlib.scrypt(password.encode(), salt=b"0" * 16, n=_SCRYPT_N, r=_SCRYPT_R, p=_SCRYPT_P, dklen=_SCRYPT_LEN)
+        return False
+    try:
+        algo, n, r, p, salt, dk = stored.split("$")
+        if algo != "scrypt":
+            return False
+        want = base64.b64decode(dk)
+        got = hashlib.scrypt(password.encode(), salt=base64.b64decode(salt), n=int(n), r=int(r), p=int(p), dklen=len(want))
+    except (ValueError, TypeError):
+        return False
+    return hmac.compare_digest(got, want)
+
+
+def password_problem(password: str, phone: str | None = None) -> str | None:
+    """FR-ACC-01: at least 8 characters, not only digits, not the phone number. Returns the problem or None."""
+    if len(password) < 8:
+        return "Use at least 8 characters"
+    if len(password) > 128:
+        return "Use at most 128 characters"
+    if password.isdigit():
+        return "Use letters as well as numbers"
+    if phone:
+        digits = "".join(c for c in phone if c.isdigit())
+        if digits and digits[-10:] in "".join(c for c in password if c.isdigit()):
+            return "Do not use your phone number as the password"
+    return None

@@ -8,7 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.security import read_token
+from app.security import read_token, password_version
 from app.models import Account
 
 _bearer = HTTPBearer(auto_error=False)
@@ -41,6 +41,9 @@ def current_actor(request: Request, creds: HTTPAuthorizationCredentials | None =
         raise HTTPException(401, "Invalid or expired session")
     if account is None:
         raise HTTPException(401, "Account not found")
+    # FR-ACC-07: a password change ends every session issued before it.
+    if claims.get("pv", 0) != password_version(account.password_changed_at):
+        raise HTTPException(401, "Invalid or expired session")
     return Actor(account, request.client.host if request.client else None)
 
 

@@ -242,7 +242,9 @@ Security notes: tokens are short-lived signed JWTs held per panel in the browser
 and every request re-checks the role, organisation approval and the person's consent, so a stolen Family token cannot
 open the Clinic panel. Phone verification by OTP (FR-REG-02) stays available inside the Family panel and is required
 before an account can take over an existing record, because a password account alone does not prove it owns that
-phone number.
+phone number. In the demo the OTP code is fixed, so record takeover is only as strong as a real SMS delivery makes it:
+it must not be enabled outside the demo until codes are actually sent to the phone. Demo accounts (whose password is
+public in the repository) can sign in only while `DEMO_MODE=true`, and demo mode is off unless set explicitly.
 
 ## 4. AI and RAG subsystem
 

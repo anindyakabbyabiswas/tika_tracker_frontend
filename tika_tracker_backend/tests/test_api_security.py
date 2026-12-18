@@ -40,18 +40,18 @@ def test_expired_token_and_token_without_expiry_are_refused(client):
 
 
 def test_otp_resend_is_rate_limited_and_does_not_reset_wrong_guesses(client, fresh_seed):
-    phone = PHONES["karim"]
-    assert client.post("/auth/otp", json={"phone": phone}).status_code == 200
-    assert client.post("/auth/otp", json={"phone": phone}).status_code == 429
+    phone, h = PHONES["karim"], auth(PHONES["karim"])
+    assert client.post("/auth/otp", headers=h).status_code == 200
+    assert client.post("/auth/otp", headers=h).status_code == 429
     for _ in range(5):
-        assert client.post("/auth/verify", json={"phone": phone, "code": "000000"}).status_code == 400
+        assert client.post("/auth/verify", json={"code": "000000"}, headers=h).status_code == 400
     # Let the resend cool-down pass, then ask for a new code: the 5 wrong guesses still count.
     with db() as s:
         s.execute(update(Otp).where(Otp.phone_hash == phone_lookup_hash(phone))
                   .values(expires_at=Otp.expires_at - dt.timedelta(minutes=1)))
         s.commit()
-    assert client.post("/auth/otp", json={"phone": phone}).status_code == 200
-    assert client.post("/auth/verify", json={"phone": phone, "code": "123456"}).status_code == 400
+    assert client.post("/auth/otp", headers=h).status_code == 200
+    assert client.post("/auth/verify", json={"code": "123456"}, headers=h).status_code == 400
 
 
 def test_clinic_staff_from_another_clinic_cannot_read(client, fresh_seed):
@@ -104,5 +104,5 @@ def test_otp_insert_race_returns_429_not_500(client, monkeypatch):
         raise IntegrityError("insert", {}, Exception("otp_pkey"))
 
     monkeypatch.setattr(Session, "commit", boom)
-    r = client.post("/auth/otp", json={"phone": "01700009999"})
+    r = client.post("/auth/otp", headers=auth(PHONES["karim"]))
     assert r.status_code == 429

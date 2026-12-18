@@ -51,7 +51,7 @@ What each value is (`.env.example` lists them all):
 |---|---|
 | `DATABASE_URL` | Supabase **session pooler** URL, prefixed with `postgresql+psycopg://`. URL-encode the password. |
 | `ID_HASH_SALT`, `PHONE_HMAC_KEY`, `PHONE_FERNET_KEY`, `JWT_SECRET` | The shared keys (see the warning above). The API refuses to start if any of them is empty or shorter than 16 characters. |
-| `DEMO_MODE=true` | Fixed OTP `123456` and the `/docs` page. **Demo only**: any phone number can sign in with the fixed code, so never expose this API to the internet. |
+| `DEMO_MODE=true` | Turns on the demo helpers: the seeded demo accounts can sign in (password `Tika@2026`, listed on each sign-in page), the fixed phone-verification code `123456`, the demo clock and resets, and `/docs`. Off unless set. **Demo only**: the demo password is public, so never expose this API to the internet. |
 | `GEMINI_API_KEY` | Google AI Studio key. Used for card reading, answers, query rewriting, re-ranking and embeddings. |
 | `OPENROUTER_API_KEY` | Fallback used when Gemini returns 429 or a 5xx error (`google/gemma-4-31b-it:free`). |
 | `OLLAMA_URL`, `OLLAMA_VISION_MODEL` | Local name reader; the defaults are correct. |

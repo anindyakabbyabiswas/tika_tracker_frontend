@@ -93,6 +93,8 @@ def claimable(db: Session, acc: Account, body: RegisterIn, found: list[Candidate
       "stored":   it is the mobile the relative saved on the record, or
       "registry": the government phone-to-NID record says this number is registered to this NID (nid_registry).
     Returns (record, route) or None."""
+    if acc.phone_verified_at is None:   # SRS 3.13: a password alone does not prove the account owns this phone
+        return None
     if body.relation != "self" or body.id_type != "nid" or not body.phone:
         return None
     ids = [c.person for c in found if c.reason == "id"]

@@ -113,13 +113,18 @@ def test_apply_as_organisation(client, fresh_seed):
     pdf = sample_licence_pdf("SAMPLE", ["test"])
     form = {"type": "employer", "name": "Sample Garments Ltd", "address": "Gazipur", "contact_name": "HR lead",
             "contact_phone": "01700000555", "licence_no": "SAMPLE-TRADE-1", "licence_kind": "trade_licence"}
-    r = client.post("/orgs/apply", headers=h("karim"), data=form, files={"licence": ("l.pdf", pdf, "application/pdf")})
+    # A family account cannot apply; an Employer panel account can (FR-ACC-05).
+    assert client.post("/orgs/apply", headers=h("karim"), data=form, files={"licence": ("l.pdf", pdf, "application/pdf")}).status_code == 403
+    hr = {"Authorization": "Bearer " + client.post("/auth/register", json={"phone": "01700000556", "password": "synthetic-pass-1",
+                                                                          "display_name": "HR lead", "role": "employer"}).json()["token"]}
+    exe = client.post("/orgs/apply", headers=hr, data=form, files={"licence": ("x.pdf", b"MZ\x90\x00", "application/pdf")})
+    assert exe.status_code == 415
+    r = client.post("/orgs/apply", headers=hr, data=form, files={"licence": ("l.pdf", pdf, "application/pdf")})
     assert r.status_code == 201, r.text
     assert r.json()["status"] == "pending" and "XX-XXX" in r.json()["contact_phone_masked"]
-    dup = client.post("/orgs/apply", headers=h("karim"), data=form, files={"licence": ("l.pdf", pdf, "application/pdf")})
-    assert dup.status_code == 409
-    exe = client.post("/orgs/apply", headers=h("karim"), data={**form, "name": "Other Ltd"}, files={"licence": ("x.pdf", b"MZ\x90\x00", "application/pdf")})
-    assert exe.status_code == 415
+    assert client.get("/auth/me", headers=hr).json()["org"]["status"] == "pending"
+    again = client.post("/orgs/apply", headers=hr, data={**form, "name": "Other Ltd"}, files={"licence": ("l.pdf", pdf, "application/pdf")})
+    assert again.status_code == 409                                                   # one organisation per account
 
 
 # ---------- direct grant / revoke (FR-BIL-10) ----------
@@ -280,7 +285,7 @@ def test_a_suspended_family_still_gets_reminders(client, fresh_seed):
 def test_overview_separates_paying_and_granted(client, fresh_seed):
     o = client.get("/admin/overview", headers=h("admin_content")).json()
     assert o["pending_orgs"] == 1 and o["paying"] == 1 and o["granted"] == 1 and o["mrr"] == 2000.0
-    assert o["active_orgs"] == {"clinic": 2, "agency": 1}
+    assert o["active_orgs"] == {"clinic": 2, "agency": 1, "employer": 1}
 
 
 def test_people_search_shows_no_dose_data(client):

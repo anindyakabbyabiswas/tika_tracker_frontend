@@ -67,10 +67,10 @@ def client(database):
 def token_for(phone: str) -> str:
     from app.db import SessionLocal
     from app.models import Account
-    from app.security import issue_token, phone_lookup_hash
+    from app.security import issue_token, password_version, phone_lookup_hash
     with SessionLocal() as db:
         acc = db.scalar(select(Account).where(Account.phone_hash == phone_lookup_hash(phone)))
-        return issue_token(str(acc.id), acc.role)
+        return issue_token(str(acc.id), acc.role, password_version(acc.password_changed_at))
 
 
 def auth(phone: str) -> dict:

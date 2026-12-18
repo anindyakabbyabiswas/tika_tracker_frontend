@@ -28,16 +28,17 @@ def test_requires_sign_in(client, path):
     assert client.get(path, headers={"Authorization": "Bearer not-a-token"}).status_code == 401
 
 
-def test_otp_sign_in_returns_tika_id_not_internal_id(client):
-    assert client.post("/auth/otp", json={"phone": PHONES["rina"]}).json()["demo_code"] == "123456"
-    assert client.post("/auth/verify", json={"phone": PHONES["rina"], "code": "000000"}).status_code == 400
-    r = client.post("/auth/verify", json={"phone": PHONES["rina"], "code": "123456"}).json()
-    assert r["tika_id"] == RINA and r["role"] == "family" and "person_id" not in r
+def test_sign_in_returns_tika_id_not_internal_id(client):
+    r = client.post("/auth/login", json={"phone": PHONES["rina"], "password": "Tika@2026", "panel": "family"})
+    assert r.status_code == 200, r.text
+    me = client.get("/auth/me", headers={"Authorization": f"Bearer {r.json()['token']}"}).json()
+    assert me["tika_id"] == RINA and me["role"] == "family" and "person_id" not in me and "password_hash" not in me
 
 
-def test_otp_rejects_unknown_fields_and_bad_phone(client):
-    assert client.post("/auth/otp", json={"phone": PHONES["rina"], "role": "admin"}).status_code == 422
-    assert client.post("/auth/otp", json={"phone": "12345678901"}).status_code == 422
+def test_sign_in_rejects_unknown_fields_and_bad_phone(client):
+    body = {"phone": PHONES["rina"], "password": "Tika@2026", "panel": "family"}
+    assert client.post("/auth/login", json={**body, "role": "admin"}).status_code == 422
+    assert client.post("/auth/login", json={**body, "phone": "12345678901"}).status_code == 401
 
 
 # ---------------- family view (FR-FAM-01) ----------------
@@ -124,8 +125,8 @@ def test_unknown_and_unshared_records_look_the_same(client):
 
 
 def test_new_account_without_record_sees_nothing(client):
-    client.post("/auth/otp", json={"phone": "01799999999"})
-    tok = client.post("/auth/verify", json={"phone": "01799999999", "code": "123456"}).json()["token"]
+    tok = client.post("/auth/register", json={"phone": "01799999999", "password": "synthetic-pass-1", "display_name": "New",
+                                               "role": "family"}).json()["token"]
     h = {"Authorization": f"Bearer {tok}"}
     assert client.get(f"/persons/{RAFI}", headers=h).status_code == 404
     assert client.get("/me/family", headers=h).status_code == 409

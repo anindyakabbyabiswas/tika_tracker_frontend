@@ -21,8 +21,10 @@ class Settings(BaseSettings):
     jwt_ttl_hours: int = 12
 
     # Demo behaviour
-    demo_mode: bool = True
+    demo_mode: bool = False   # fail closed: only an explicit DEMO_MODE=true turns the demo helpers on
     demo_otp_code: str = "123456"
+    # Password of the seeded synthetic demo accounts (SRS FR-ACC-06). Shown on sign-in pages only in demo mode.
+    demo_password: str = "Tika@2026"
     run_scheduler: bool = True
     reminder_interval_seconds: int = 60
     reminder_hours: str = "8-21"  # Dhaka hours for before-dose SMS; missed-dose and escalation alerts go any time

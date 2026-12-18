@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from app import clock
@@ -12,7 +12,7 @@ from app.audit import audit
 from app.config import get_settings
 from app.db import get_db
 from app.deps import Actor, require_role
-from app.models import Dose, Person, Reminder
+from app.models import Account, Dose, Person, Reminder
 from app.schemas.common import LocalisedName
 from app.schemas.rabies import AdvanceIn, ClockOut, SmsOut
 from app.services.permissions import visible_owner_ids
@@ -77,6 +77,8 @@ def reset_clock(actor: Actor = Depends(require_role("family")), db: Session = De
         db.execute(delete(Dose).where(Dose.id.in_([i for i, _ in future])))
     removed = len(future)
     clock.reset(db)
+    # A stage locked out by mistyped demo passwords gets its accounts back (FR-ACC-02 lockout, demo accounts only).
+    db.execute(update(Account).where(Account.is_demo.is_(True)).values(failed_logins=0, locked_until=None))
     audit(db, actor.label, f"demo.clock_reset:doses_removed={removed}", None, actor.ip)
     db.commit()
     return _clock_out(db)

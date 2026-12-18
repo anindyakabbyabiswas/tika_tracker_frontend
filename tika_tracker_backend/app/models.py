@@ -71,6 +71,15 @@ class Account(Base):
     agency_id: Mapped[str | None] = mapped_column(Text, ForeignKey("tika.agency.id"))
     display_name: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # SRS 3.13: password sign-in, lockout, phone verification, organisation staff link, seeded demo accounts.
+    password_hash: Mapped[str | None] = mapped_column(Text)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    phone_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    org_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.organization.id"))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    phone_enc: Mapped[str | None] = mapped_column(Text)
 
 
 class Otp(Base):

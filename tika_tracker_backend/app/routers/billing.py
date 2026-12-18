@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.audit import audit
 from app.db import get_db
 from app.deps import Actor, current_actor, require_role
-from app.models import Invoice, OrgDocument, Organization, Person, Plan, Subscription
+from app.models import Account, Invoice, OrgDocument, Organization, Person, Plan, Subscription
 from app.schemas.billing import BillingMeOut, InvoiceIn, InvoiceOut, OrgOut
 from app.security import encrypt_phone, mask_phone, normalise_phone
 from app.services import billing
@@ -22,7 +22,7 @@ from app.services.billing_views import invoices_out, plan_out, subs_out
 from app.services.uploads import read_document
 
 router = APIRouter(tags=["billing"])
-payer = require_role("family", "clinic", "agency")
+payer = require_role("family", "clinic", "employer", "agency")
 
 
 def _owner(db: Session, actor: Actor) -> billing.Owner:
@@ -31,6 +31,13 @@ def _owner(db: Session, actor: Actor) -> billing.Owner:
         if acc.person_id is None:
             raise HTTPException(409, "Finish registering first")
         return billing.Owner(person=db.get(Person, acc.person_id))
+    if acc.org_id is not None:
+        org = db.get(Organization, acc.org_id)
+        if org is None:
+            raise HTTPException(404, "No organisation is linked to this account")
+        return billing.Owner(org=org)
+    if acc.role == "employer":
+        raise HTTPException(404, "No organisation is linked to this account")
     link = acc.clinic_id if acc.role == "clinic" else acc.agency_id
     if link is None:   # never compare with NULL: that would match every unlinked organisation
         raise HTTPException(404, "No organisation is linked to this account")
@@ -105,7 +112,14 @@ async def apply(type: str = Form(pattern="^(clinic|employer|agency)$"), name: st
                 contact_phone: str = Form(min_length=10, max_length=20), licence_no: str = Form(min_length=3, max_length=60),
                 licence_kind: str = Form(pattern="^(facility_licence|trade_licence|hajj_licence|other)$"),
                 licence: UploadFile = File(), actor: Actor = Depends(current_actor), db: Session = Depends(get_db)):
-    """FR-ADM-02: any signed-in account may apply; the application starts Pending and sees nothing until approved."""
+    """FR-ADM-02 / FR-ACC-05: a Clinic, Employer or Agency panel account applies for an organisation of its own type.
+    The application starts Pending and is linked to that account, which sees only its status until approval."""
+    acc = db.scalars(select(Account).where(Account.id == actor.account.id).with_for_update()).one()   # one apply at a time
+    if acc.role != type:
+        raise HTTPException(403, f"Apply from the {type} panel with a {type} account")
+    previous = db.get(Organization, acc.org_id) if acc.org_id else None
+    if acc.clinic_id or acc.agency_id or (previous is not None and previous.status != "rejected"):
+        raise HTTPException(409, "This account already belongs to an organisation")
     doc = await read_document(licence)
     if doc is None:
         raise HTTPException(422, "Attach the licence document")
@@ -119,6 +133,7 @@ async def apply(type: str = Form(pattern="^(clinic|employer|agency)$"), name: st
                        contact_phone_enc=encrypt_phone(phone), licence_no=licence_no.strip(), status="pending")
     db.add(org)
     db.flush()
+    acc.org_id = org.id   # a rejected earlier application stays on record; the account now follows this one
     mime, data = doc
     db.add(OrgDocument(org_id=org.id, kind=licence_kind, file_name=(licence.filename or "licence")[:100], mime=mime,
                        size_bytes=len(data), content=data))

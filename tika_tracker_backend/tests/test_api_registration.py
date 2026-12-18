@@ -31,11 +31,16 @@ def child(**kw):
     return body
 
 
-def new_account(client, phone="01799999001") -> dict:
-    client.post("/auth/otp", json={"phone": phone})
-    r = client.post("/auth/verify", json={"phone": phone, "code": "123456"})
-    assert r.json()["new_account"] is True
-    return {"Authorization": f"Bearer {r.json()['token']}"}
+def new_account(client, phone="01799999001", verify=True) -> dict:
+    """A self sign-up (SRS 3.13): phone + password, then (by default) the phone verified by OTP, which a record
+    takeover needs."""
+    r = client.post("/auth/register", json={"phone": phone, "password": "synthetic-pass-1", "display_name": "New user", "role": "family"})
+    assert r.status_code == 201, r.text
+    h = {"Authorization": f"Bearer {r.json()['token']}"}
+    if verify:
+        assert client.post("/auth/otp", headers=h).json()["demo_code"] == "123456"
+        assert client.post("/auth/verify", json={"code": "123456"}, headers=h).json() == {"phone_verified": True}
+    return h
 
 
 def test_add_child_creates_record_link_and_parent_access(client, fresh_seed):
@@ -278,6 +283,13 @@ def test_adult_claims_record_with_same_nid_and_phone(client, fresh_seed):
     assert client.get(f"/persons/{tid}", headers=auth(PHONES["rina"])).status_code == 200
     with db() as s:
         assert s.scalar(select(AuditLog).where(AuditLog.action == "person.claim.stored", AuditLog.target == tid))
+
+
+def test_claim_needs_an_otp_verified_phone_not_just_a_password(client, fresh_seed):
+    """SRS 3.13: a password account does not prove it owns the phone, so it cannot take a record over."""
+    _relative_registers_adult(client, "01799999014")
+    h = new_account(client, "01799999014", verify=False)
+    assert _self_signup(client, h, "01799999014")["status"] != "claimed"
 
 
 def test_claim_needs_matching_phone_and_dob_and_happens_once(client, fresh_seed):

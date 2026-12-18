@@ -61,8 +61,11 @@ def has_consent(db: Session, person_id: uuid.UUID, scope: str, granted_to: str) 
 
 
 def org_approved(db: Session, account) -> bool:
-    """Clinic and agency staff act only for an organisation an admin has approved (SRS 3.11, FR-ADM-03).
+    """Clinic, employer and agency staff act only for an organisation an admin has approved (SRS 3.11, FR-ADM-03).
     Suspension takes effect at once because this is checked on every request."""
+    if account.org_id is not None:
+        org = db.get(Organization, account.org_id)
+        return org is not None and org.type == account.role and org.status == "approved"
     if account.role == "clinic" and account.clinic_id:
         cond = Organization.clinic_id == account.clinic_id
     elif account.role == "agency" and account.agency_id:

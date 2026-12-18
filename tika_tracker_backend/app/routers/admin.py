@@ -206,6 +206,9 @@ def decide(org_id: str, body: DecisionIn, actor: Actor = Depends(verifier), db: 
     audit(db, actor.label, f"org.{body.decision}", f"org:{org.id}", actor.ip)
     if body.decision == "approve":
         _link_directory(db, org)
+        for staff in db.scalars(select(Account).where(Account.org_id == org.id)):   # FR-ACC-05: the applicant
+            staff.clinic_id = org.clinic_id if staff.role == "clinic" else staff.clinic_id
+            staff.agency_id = org.agency_id if staff.role == "agency" else staff.agency_id
         if body.plan is not None:
             today = clock.today(db)
             ends = today + timedelta(days=body.plan.days) if body.plan.days else None

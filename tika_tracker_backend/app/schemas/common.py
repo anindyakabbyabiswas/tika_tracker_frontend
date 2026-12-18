@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 TikaId = Annotated[str, Field(pattern=r"^TT-\d{4}-\d{4}$", examples=["TT-2017-0834"], description="Lifelong Tika ID")]
 Sex = Literal["F", "M", "X"]
 Language = Literal["bn", "en"]
-Role = Literal["family", "clinic", "agency", "admin"]
+Role = Literal["family", "clinic", "employer", "agency", "admin"]
 
 # FR-SCH-04 statuses, plus "upcoming" for doses more than a week away.
 DoseStatus = Literal["given", "upcoming", "due_soon", "due", "overdue", "missed"]

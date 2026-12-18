@@ -14,7 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Clinic, Invoice, Organization, Payment, Person, Subscription, VerificationDecision
+from app.models import Account, Clinic, Invoice, Organization, Payment, Person, Subscription, VerificationDecision
 
 PENDING_ORG = "Kamalapur Community Clinic"
 PAYING_ORG = "Mugda General Hospital"
@@ -43,6 +43,9 @@ def reset_uc6(db: Session) -> dict:
             cid = kp.clinic_id
             try:
                 with db.begin_nested():
+                    # The applicant's account got the directory link on approval (FR-ACC-05); it waits again.
+                    for staff in db.scalars(select(Account).where(Account.org_id == kp.id, Account.clinic_id == cid)):
+                        staff.clinic_id = None
                     kp.clinic_id = None
                     db.flush()
                     db.execute(delete(Clinic).where(Clinic.id == cid))
