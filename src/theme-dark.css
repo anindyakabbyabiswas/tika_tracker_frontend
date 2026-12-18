@@ -364,3 +364,19 @@
 :root[data-theme="dark"] .crop-box.name{border-color:hsl(156,30%,61.2%);background:hsla(156,69%,34.0%,0.12)}
 :root[data-theme="dark"] .review-field.low .input{border-color:hsl(37,73%,55.3%);background:hsl(40,50%,19.0%)}
 :root[data-theme="dark"] .confidence.low{background:hsl(34,50%,19.0%);color:hsl(36,71%,58.5%)}
+:root[data-theme="dark"] .chat-empty{color:hsl(209,16%,63.4%)}
+:root[data-theme="dark"] .chat-empty svg{color:hsl(212,77%,62.3%)}
+:root[data-theme="dark"] .bubble.me{background:hsl(212,77%,46.3%);color:hsl(0,0%,100.0%)}
+:root[data-theme="dark"] .bubble.tika{background:hsl(214,36%,9.5%);border:1px solid hsl(206,25%,25.0%);color:hsl(212,30%,86.5%)}
+:root[data-theme="dark"] .bubble.thinking{color:hsl(209,16%,63.4%)}
+:root[data-theme="dark"] .bubble.referral,:root[data-theme="dark"] .bubble.no_info,:root[data-theme="dark"] .bubble.unavailable{background:hsl(40,50%,19.0%);border-color:hsl(40,40%,30.0%)}
+:root[data-theme="dark"] .bubble.off_topic{background:hsl(214,36%,9.5%)}
+:root[data-theme="dark"] .cite-list{border-top:1px solid hsl(206,25%,25.0%);color:hsl(207,22%,54.0%)}
+:root[data-theme="dark"] .cite-list a{color:hsl(212,77%,62.3%)}
+:root[data-theme="dark"] .handoff-note{color:hsl(154,68%,48.7%)}
+:root[data-theme="dark"] .emergency-card{border:2px solid hsl(0,64%,55.5%);background:hsl(7,50%,19.0%);color:hsl(0,59%,46.0%)}
+:root[data-theme="dark"] .emergency-head{color:hsl(0,64%,71.5%)}
+:root[data-theme="dark"] .emergency-card p{color:hsl(0,30%,85.4%)}
+:root[data-theme="dark"] .btn.danger{background:hsl(0,64%,55.5%);color:hsl(0,0%,100.0%);border:1px solid hsl(0,64%,55.5%);box-shadow:0 6px 12px hsla(0,64%,61.5%,0.19)}
+:root[data-theme="dark"] .emergency-alert{background:hsl(214,30%,14.5%);color:hsl(212,30%,86.5%)}
+:root[data-theme="dark"] .emergency-alert svg{color:hsl(0,64%,71.5%)}

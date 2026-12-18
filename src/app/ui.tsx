@@ -2,8 +2,8 @@ import type { Baby } from 'lucide-react'
 import type { Person } from '../data/mock'
 import { Card } from '../components/Shell'
 
-export type Screen = 'landing' | 'register' | 'home' | 'family' | 'profile-person' | 'rabies' | 'scan' | 'reminders' | 'adult' | 'clinic' | 'digital' | 'alerts' | 'profile' | 'employer' | 'agency'
-export const screens: Screen[] = ['landing', 'register', 'home', 'family', 'profile-person', 'rabies', 'scan', 'reminders', 'adult', 'clinic', 'digital', 'alerts', 'profile', 'employer', 'agency']
+export type Screen = 'landing' | 'register' | 'home' | 'family' | 'profile-person' | 'rabies' | 'scan' | 'ask' | 'reminders' | 'adult' | 'clinic' | 'digital' | 'alerts' | 'profile' | 'employer' | 'agency'
+export const screens: Screen[] = ['landing', 'register', 'home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'clinic', 'digital', 'alerts', 'profile', 'employer', 'agency']
 /** CSS classes from the Round 1 styles: .today is blue, .soon is amber. Colours follow CLAUDE.md:
  *  green = up to date, blue = due soon, amber = due today, red = overdue / missed. */
 export const statusClass: Record<Person['status'], string> = { up_to_date: 'good', due_soon: 'today', due: 'soon', overdue: 'late' }

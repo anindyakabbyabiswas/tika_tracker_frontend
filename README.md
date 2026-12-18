@@ -42,13 +42,14 @@ npx vercel --prod
 
 The Vercel project is configured to publish `dist/`. For Netlify, run `npm run build` and publish `dist/`; `netlify.toml` includes the static-site fallback. For GitHub Pages, publish the contents of `dist/`. The app uses hash-based screen navigation, so screen refreshes work on static hosting.
 
-## Sample data and privacy
+## Data and privacy
 
-All sample household and clinic data lives in `src/data/mock.ts`. The app makes no API calls and uses no backend, database, authentication or external AI service. The card scan flow accepts an image file but does not process or store it; it displays a prewritten sample result after a short loading state. The QR code contains only the sample Tika ID.
+The app talks only to the Tika Tracker API (`tika_tracker_backend`, set with `VITE_API_URL`); it holds no keys. All data is synthetic. If the API is down, screens fall back to the sample household in `src/data/mock.ts` with an "offline" notice. Card scan: the user marks the dose table (the only part that may go to an AI service) and the name header (read on the API's own machine). The QR code contains only the Tika ID.
 
 ## Tools and libraries used
 
-- AI tool: OpenAI ChatGPT (Codex) for code generation and UI implementation
+- AI tools used to write code: OpenAI ChatGPT (Codex) for the Round 1 UI; Anthropic Claude Code (Claude Opus 5.5) for the final-round build
+- AI models used by the running app (through the backend): see `tika_tracker_backend/README.md`
 - React and React DOM
 - Vite
 - TypeScript

@@ -12,6 +12,7 @@ import { FamilyScreen } from './screens/FamilyScreen'
 import { PersonProfileScreen } from './screens/PersonProfileScreen'
 import { RabiesScreen } from './screens/RabiesScreen'
 import { ScanScreen } from './screens/ScanScreen'
+import { AskScreen } from './screens/AskScreen'
 import { RemindersScreen } from './screens/RemindersScreen'
 import { AdultScreen } from './screens/AdultScreen'
 import { ClinicScreen } from './screens/ClinicScreen'
@@ -19,7 +20,7 @@ import { DigitalCardScreen } from './screens/DigitalCardScreen'
 import { AlertsScreen } from './screens/AlertsScreen'
 import { AccountScreen } from './screens/AccountScreen'
 
-const familyScreens = ['home', 'family', 'profile-person', 'rabies', 'scan', 'reminders', 'adult', 'alerts', 'profile', 'digital']
+const familyScreens = ['home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'alerts', 'profile', 'digital']
 
 export default function App() {
   return <AppProvider><FamilyProvider><Shell/></FamilyProvider></AppProvider>
@@ -39,6 +40,7 @@ function Shell() {
     {screen === 'profile-person' && <PersonProfileScreen/>}
     {screen === 'rabies' && <RabiesScreen/>}
     {screen === 'scan' && <ScanScreen/>}
+    {screen === 'ask' && <AskScreen/>}
     {screen === 'reminders' && <RemindersScreen/>}
     {screen === 'adult' && <AdultScreen/>}
     {partnerScreen && <div className="portal-tabs-wrap"><nav className="portal-tabs" aria-label="Partner portals">{([['clinic','Clinic',Stethoscope],['employer','Employer',Building2],['agency','Pilgrimage agency',Plane]] as const).map(([id,label,Icon]) => <button key={id} className={screen===id?'active':''} aria-current={screen===id?'page':undefined} onClick={() => go(id)}><Icon size={16}/>{label}</button>)}</nav></div>}

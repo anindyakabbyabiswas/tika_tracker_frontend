@@ -50,3 +50,14 @@ export type ScanRow = {
 }
 export type ScanOut = { rows: ScanRow[]; provider: 'gemini' | 'openrouter' | 'sample'; name_guess: string | null; name_reader: 'ollama' | 'tesseract' | 'none'; low_confidence: number }
 export type DosesOut = { results: { vaccine_code: string; dose_no: number; outcome: string }[]; saved: number; kept_clinic: number }
+
+// Ask Tika (UC-4)
+export type Citation = { n: string; title: string; publisher: string | null; url: string | null; version_date: string | null }
+export type AlertCandidate = { name_en: string; name_bn: string; role: 'first' | 'escalation' }
+export type AskOut = {
+  kind: 'answer' | 'emergency' | 'off_topic' | 'no_info' | 'unavailable' | 'referral'
+  text: string; language: 'bn' | 'en'; citations: Citation[]; handoff_offered: boolean; cached: boolean; log_id: string | null
+  emergency: { kind: 'emergency' | 'bite'; number: string; helpline: string; notify: AlertCandidate | null; countdown_seconds: number } | null
+}
+export type EmergencyAlertOut = { status: 'sent' | 'already_sent' | 'no_recipient'; notified: AlertCandidate | null }
+export type HandoffOut = { id: string; clinic: string }
