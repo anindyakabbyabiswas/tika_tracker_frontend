@@ -16,4 +16,7 @@ Team HackerBot's entry in Aethermind 2026 (BRAC University, Medical & Healthcare
 [`tika_tracker_backend/README.md`](tika_tracker_backend/README.md#ai-tools-apis-and-models). All data in this
 repository is synthetic. Secrets live only in `.env` files, which are never committed.
 
+**Branches:** `final-build` (default) is the final-round build; tag [`round-1`](https://github.com/anindyakabbyabiswas/tika_tracker_frontend/tree/round-1)
+is the Round 1 demo snapshot.
+
 Licence: MIT ([backend](tika_tracker_backend/LICENSE), [frontend](tika_tracker_frontend/LICENSE)).

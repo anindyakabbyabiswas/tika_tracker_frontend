@@ -24,7 +24,7 @@ brew install python@3.12 node supabase/tap/supabase postgresql@18 pgvector ollam
 ## 2. Get the code
 
 ```bash
-git clone -b final-build https://github.com/anindyakabbyabiswas/tika_tracker_frontend.git tika_tracker
+git clone https://github.com/anindyakabbyabiswas/tika_tracker_frontend.git tika_tracker
 cd tika_tracker
 ```
 

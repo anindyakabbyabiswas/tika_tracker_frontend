@@ -176,6 +176,7 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
 - tika_tracker_backend/: FastAPI backend (new). Owns the database, rules engine, RAG, reminders.
 - **One monorepo** (since 18 Dec): the root `tika_tracker/` folder is the git repo, holding CLAUDE.md, docs/, backend
   and frontend. Remote: https://github.com/anindyakabbyabiswas/tika_tracker_frontend (to be renamed on GitHub later);
-  working branch `final-build`; `main` is still the Round 1 snapshot. Both earlier repos' histories are merged in;
+  default and working branch `final-build`; `main` holds only the initial commit; tag `round-1` marks the Round 1
+  demo snapshot. Both earlier repos' histories are merged in;
   their old `.git` folders are backed up in `../tika_tracker_git_backup_2026-12-18/`. Commit from the root.
 - The frontend talks to the backend only through the REST API in docs/SRS.md section 6.2.
