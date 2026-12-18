@@ -14,7 +14,8 @@ _KEY = "clock_offset_minutes"
 def offset_minutes(db: Session) -> int:
     """Read once per session (one request): several services ask for the time while handling it."""
     if _KEY not in db.info:
-        row = db.get(AppSetting, _KEY)
+        from app.config import get_settings
+        row = db.get(AppSetting, _KEY) if get_settings().demo_mode else None  # outside demo mode: real time only
         db.info[_KEY] = int(row.value) if row else 0
     return db.info[_KEY]
 

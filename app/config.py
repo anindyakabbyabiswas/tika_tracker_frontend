@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     demo_otp_code: str = "123456"
     run_scheduler: bool = True
     reminder_interval_seconds: int = 60
+    reminder_hours: str = "8-21"  # Dhaka hours for before-dose SMS; missed-dose and escalation alerts go any time
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     # SMS (FR-REM-01): "log" always records to the reminder table; "twilio" also sends

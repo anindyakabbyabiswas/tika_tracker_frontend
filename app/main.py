@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionLocal, engine
-from app.routers import assistant, auth, consents, doses, me, persons, registration, relationships, scans
+from app.routers import assistant, auth, consents, doses, me, persons, rabies, registration, relationships, reminders, scans
 
 log = logging.getLogger("tika")
 settings = get_settings()
@@ -20,8 +20,31 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    scheduler = None
+    if settings.run_scheduler:
+        # FR-REM-01..04: the reminder cycle runs inside the API process (no Celery/Redis, CLAUDE.md).
+        from apscheduler.schedulers.background import BackgroundScheduler
+        scheduler = BackgroundScheduler(timezone="UTC")
+        scheduler.add_job(_reminder_job, "interval", seconds=settings.reminder_interval_seconds, max_instances=1,
+                          coalesce=True, id="reminders")
+        scheduler.start()
     yield
+    if scheduler:
+        scheduler.shutdown(wait=False)
     engine().dispose()
+
+
+def _reminder_job() -> None:
+    from app.db import SessionLocal
+    from app.services.reminders import run_cycle
+    try:
+        with SessionLocal() as db:
+            sent = run_cycle(db)
+            db.commit()
+            if sent:
+                log.info("reminder cycle sent %d", sent)
+    except Exception as e:  # noqa: BLE001 - the job must keep running; type only, no record data
+        log.error("reminder cycle failed: %s", type(e).__name__)
 
 
 app = FastAPI(
@@ -56,6 +79,8 @@ app.include_router(consents.router)
 app.include_router(scans.router)
 app.include_router(doses.router)
 app.include_router(assistant.router)
+app.include_router(rabies.router)
+app.include_router(reminders.router)
 
 
 @app.get("/health")

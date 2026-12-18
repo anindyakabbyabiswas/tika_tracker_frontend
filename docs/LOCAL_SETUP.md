@@ -146,6 +146,12 @@ Open <http://localhost:5173>. You are signed in automatically as Rina (demo mode
 
 Quick check: <http://localhost:8000/ready> should return `{"status":"ready","database":"connected"}`.
 
+### UC-3 on stage (rabies fast-forward)
+
+Open **Animal bite**, pick Rafi, then in the **Demo clock** card press **Skip to: dose missed** (Rina gets the missed-dose SMS) and **+12 hours** (Karim gets the family alert). Open the SMS log to show both. Press **Reset clock** afterwards: the clock is shared by everyone on the cloud database, and the reset also removes the fast-forwarded messages so the next run sends them again.
+
+The reminder job runs inside the API every minute (`REMINDER_INTERVAL_SECONDS`, `RUN_SCHEDULER=true`). With `SMS_PROVIDER=log` (default) messages only appear in the SMS log; `twilio` also sends them (trial accounts: verified numbers only).
+
 ### If something fails on stage
 
 | Symptom | Cause / fix |
