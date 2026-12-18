@@ -1,0 +1,7 @@
+# Root of the Tika Tracker monorepo. Each app folder keeps its own .gitignore as well.
+.DS_Store
+.vscode/
+.idea/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,181 @@
+# Tika Tracker — project context for Claude Code
+
+Team HackerBot's entry in **Aethermind 2026** (BRAC University, Medical & Healthcare category).
+We passed Round 1 and are building for the **final round. Live demo: 21 December 2026.**
+
+## Read first
+1. `docs/SRS.md`: full Software Requirements Specification. Requirement IDs (FR-*, NFR-*) are the source of truth.
+2. `docs/competitor-comparison.md`: why each feature exists and what sets us apart.
+
+## The product in one paragraph
+Tika Tracker gives every person in Bangladesh one lifelong vaccine record (Tika ID). It links family
+members with consent, so a parent or caregiver can manage records and receive alerts. It reminds people
+in Bangla by SMS and voice, so basic phones work too. Clinics confirm each dose by scanning a QR code.
+A Bangla/English assistant answers vaccine questions using RAG over reviewed sources and cites them.
+It complements the government's VaxEPI, which covers children. Our edge is adults (Td, rabies PEP, travel),
+consent-based family links with escalation, Bangla, and basic phones.
+
+## Hard rules (do not break)
+- Vaccine schedules come from a **versioned rules file** (JSON/YAML), never from an LLM.
+- The assistant answers **only from retrieved, reviewed sources**, with citations. Emergency signs return a
+  fixed "go to hospital now" message before any AI runs. Never output medicine doses or diagnoses.
+- Never send NID, BRN, phone numbers or full names to external AI APIs.
+- NID/BRN are stored only as salted hashes; phone encrypted at rest; every record read/write audited.
+- **Never auto-merge people.** The duplicate check only asks "Is this the same person?"
+- Clinic-confirmed doses are never overwritten by scanned or self-reported doses.
+- Use **synthetic demo data only**. No real patient data anywhere in the repo.
+- Competition: use pre-trained models and APIs only, never train from scratch. **List every AI tool, API and model
+  version in README.md.** Public GitHub repo, deployed demo link, MIT licence.
+- Secrets live only in `.env` (gitignored). Never commit keys.
+- **Payment never limits safety:** reminders, rabies tracking and the emergency message stay free for every account,
+  whatever its plan state (active, trial, granted, past due, suspended).
+- Organisations (clinics, employers, agencies) see nothing until an admin approves them AND the person consents.
+- Plans can start two ways in the demo: a **manual payment verified by finance** (bank draft, bank transfer/deposit,
+  cheque or mobile-wallet send-money, identified by its transaction ID), or a **direct admin grant/upgrade with no
+  payment**. An online gateway (SSLCOMMERZ, bKash) comes later.
+  A grant always stores plan, reason, granted_by and an optional end date, writes an audit entry, and can be revoked.
+- Manual payment: the payer submits method + transaction/reference ID + amount + date; the plan activates only when a
+  finance officer verifies it against the bank statement or wallet record. The same method + transaction ID is
+  accepted once only (unique); the amount must equal the invoice; every submit/verify/reject is audited. Store only
+  the reference ID, never account numbers, card details or wallet PINs.
+
+## Stack (SRS section 8, with the team's 18 Dec decisions)
+- Frontend: React 18 + Vite + TypeScript. Reuse the Round 1 mockup. **Not Next.js, not shadcn-ui.**
+  Styling is the custom CSS classes in `src/styles.css` (`card`, `btn primary`, `status-tag`, `modal`, ...); reuse them
+  for anything new. Tailwind only for layout helpers, with the colours in `tailwind.config.js`.
+  Translations: keep the existing dictionary in `src/i18n.ts` for the demo (i18next migration after the demo).
+- Backend: Python FastAPI + Pydantic + SQLAlchemy 2. Tests with pytest + httpx.
+- DB: **Supabase cloud** (PostgreSQL + pgvector + full-text search: records, audit and RAG in one DB).
+  Schema lives in `supabase/migrations/*.sql` (source of truth), pushed with `supabase db push`.
+  All tables in the private `tika` schema, never `public`, so Supabase's auto REST API cannot reach them.
+  Connect through the session pooler URL. Tests run on a local Postgres + pgvector database. No Docker.
+- Jobs: APScheduler inside the API process for reminders and escalation (no Celery/Redis).
+- LLM + vision (configurable via env): `gemini-3.8-flash` for answers and card reading, `gemini-3.5-flash-lite`
+  for query rewriting and re-ranking; on 429/5xx fall back to OpenRouter `google/gemma-4-31b-it:free`.
+- RAG: `gemini-embedding-001` embeddings (1536 dims), hybrid retrieval (vector + keyword, RRF), LLM re-rank, top 5.
+  This replaces BGE-M3 and the cross-encoder in the SRS; note the change in the SRS and README.
+- Card reading privacy: the user crops the dose table and only that crop goes to Gemini/OpenRouter. The card header
+  (child's name) is read locally by Ollama `qwen2.5vl:3b`, falling back to Tesseract (ben + eng), then manual entry.
+- SMS/voice: gateway sandbox (e.g. Twilio trial); every message also goes to the on-screen SMS log.
+- Payments (decided 18 Dec): **manual payment with transaction ID** for the demo, because the SSLCOMMERZ sandbox is
+  unavailable. No gateway, no IPN, no public tunnel needed. `cloudflared` is installed on the demo Mac for when an
+  online gateway (SSLCOMMERZ, then bKash) is added after the demo.
+- Admin login (decided 18 Dec): phone OTP + admin role only for the demo; authenticator-app two-factor login is
+  deferred until after the demo.
+- Hosting (decided 18 Dec): **local on a Mac** for the demo. API (uvicorn) and frontend (Vite) run on the laptop;
+  the database is Supabase cloud (project `tika-tracker`, region ap-south-1 Mumbai); Ollama runs locally for the
+  card-header name reader. Any teammate Mac must run the same way with the same `.env` keys:
+  follow `tika_tracker_backend/docs/LOCAL_SETUP.md`. Cloud hosting (Render/Vercel) is optional, after the demo.
+  CI: GitHub Actions (tests only).
+- Local test database: Homebrew `postgresql@18` + `pgvector` on port 5433 (pgvector's Homebrew build does not
+  support Postgres 17). Tests never touch Supabase cloud.
+- Latency note: each API request makes ~10 sequential queries at ~43 ms to Mumbai, so profile reads take ~0.5–0.6 s
+  from Dhaka. Keep queries per request low (batch loads, no N+1).
+
+## Skills to use
+Load the matching skills before writing code for each area:
+- Backend: `fastapi`, `fullstack-dev-skills:fastapi-expert`, `sqlalchemy`, `pydantic`, `postgresql`, `pytest`, `fastapi-testing`.
+- Security: `fullstack-dev-skills:secure-code-guardian`, `audit-logging`, `secrets-management`, `api-security`.
+- Frontend: `react`, `vercel-composition-patterns`, `vercel-react-best-practices`, `web-design-guidelines`, `tailwindcss` (helpers only).
+- Card scan: `ocr`, `image-processing`.
+- Admin and billing: reuse the security skills above for role checks, audit and secrets; test the manual-payment
+  verify/reject flow and transaction-ID reuse with pytest.
+- RAG: `rag-architecture`, `fullstack-dev-skills:rag-architect`, `hybrid-search`, `pgvector-advanced`, `chunking-strategies`,
+  `multilingual-embeddings`, `reranking`, `rag-guardrails`, `rag-evaluation`, `rag-caching`.
+- Reminders: `job-queues`, `cron-scheduling`. Offline and deploy: `pwa`, `deploy-to-vercel`, `github-actions`.
+- Process: `superpowers:test-driven-development`; before each commit `superpowers:verification-before-completion`
+  and `superpowers:requesting-code-review`.
+- Do not use `nextjs-app-router`, `shadcn-ui` or `react-19`: they conflict with the existing mockup and stack.
+
+## Design
+- Colours: navy #0A2A4F, blue #1B6FD1, green #1FA971 (up to date), light blue #A9D3F5, background #F3F8FC, white cards.
+  Status: green = up to date, blue = due soon, amber #E0A13A = due today, red #D64545 = missed.
+- Fonts: Montserrat (Latin), Noto Sans Bengali (Bangla). Mobile-first (360 px) family app; desktop clinic dashboard.
+
+## Priority right now (time is short)
+Demo is on 21 Dec. Build **only the Must requirements** and get the six demo use cases working end to end:
+1. UC-1 Register a household + duplicate check + consent + family links
+2. UC-2 Scan an old EPI card → review → confirm
+3. UC-4 Ask Tika (RAG, Bangla) + emergency prompt + hand-off to health worker
+4. UC-3 Rabies after a dog bite → PEP schedule → missed dose → relative gets SMS
+5. UC-5 Clinic scans QR → confirms dose → overdue list updates
+6. UC-6 Admin: approve a clinic **with a free pilot plan in the same step** (no payment), upgrade Rina's family to
+   Family Plus directly ("pilot family"), then show the manual payment path: a second clinic submits a bank draft number for the Tk 2,000 plan and the
+   finance officer verifies it
+Every AI step needs a fallback for stage failures (cached answers, a seeded scan result, an on-screen SMS log).
+Should/Could items (SRS 3.10 to 3.12) only after every Must passes.
+
+## Seed data
+Rina Akter's household (Dhaka): Rina 32 (Td up to date), husband Karim 38 (abroad, gets alerts),
+father-in-law Abdul 67 (Rina is caregiver, flu due), son Rafi 9 (rabies PEP: dose 3 due tomorrow),
+daughter Nusrat 14 (HPV done), newborn 6 days (BCG + OPV-0 due). One clinic, "Mugda Ward 7", with 40 synthetic patients.
+
+## How to work in this repo
+- Plan before coding: propose a short plan mapped to requirement IDs, then implement in small, tested steps.
+- Tag commits and PRs with the requirement IDs they satisfy (e.g. `FR-SCH-01`).
+- Write tests alongside code: rules engine unit tests, API permission tests, RAG eval script (SRS 4.4).
+- When unsure about a requirement, check `docs/SRS.md` and ask; do not invent medical content.
+
+## Build status (update as steps land)
+Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend tests: `cd tika_tracker_backend && .venv/bin/pytest -q`.
+- Done: Supabase schema + seed; rules engine; `/auth`, `/me`, `/me/family`, `/persons/{id}`, `/persons/{id}/schedule`;
+  registration `POST /persons` with duplicate check, `/relationships` link requests, `/consents`.
+- Record takeover (claim): an adult added by a relative takes the record over on self sign-up when NID + DOB match a
+  record no account owns AND the OTP-verified phone is either the mobile the relative stored, or registered to that
+  NID in the government phone-to-NID record. Demo uses `tika.demo_sim_registry` (synthetic hashes, `NID_REGISTRY=demo`);
+  the real service plugs into `app/services/nid_registry.py`. Never auto-merge: a claim links the account, it never
+  combines two records.
+- Card scan (UC-2) done: `POST /scans` (two crops: dose table -> Gemini/OpenRouter, name header -> local
+  Ollama/Tesseract only; seeded sample result when no provider), `POST /doses` (family: scan/self_report; clinic:
+  clinic; clinic doses never overwritten; course vaccines join the current course), `GET /vaccines`.
+  Scan screen: pick person -> mark dose table -> mark name (optional) -> review every row (amber < 0.8) -> save.
+- Ask Tika (UC-4) done: `POST /assistant/ask`, `POST /assistant/emergency-alert`, `POST /handoffs`; code in `app/rag/`
+  (safety, embed, retrieve, ingest, answer). Guardrails: keyword emergency screen before any AI, then AI triage that can
+  only add emergencies; fixed message with **999** (Bangladesh, not 911) and helpline 16263; off-topic refusal;
+  names/IDs/numbers redacted before any AI call; every sentence must cite a source; dose/diagnosis output blocked;
+  cache for provider failure (never for own-record answers). Emergency card in the app: call buttons, then a 10 s
+  countdown that SMSes the record's closest alert relative (never the asker or the patient; only after an emergency answer); SMS says only "help requested, call
+  {asker}", max one per record per 10 min, logged to the reminders table + audit. Knowledge base is empty until
+  reviewed docs are listed in `kb/sources.yaml` and `python -m app.rag.ingest` runs (writes to the shared cloud DB).
+  Checks: `python -m scripts.check_providers`, `python -m scripts.eval_rag` (safety 20/20 on 18 Dec).
+- Frontend on live API, EN + বাংলা: Home, Family, Profile, Digital card, Register (UC-1), Manage access (consent), Scan (UC-2), Ask Tika (UC-4), Rabies + SMS log (UC-3).
+  Strings live in `src/i18n.ts` (`bn` is typed against `en`; a missing Bangla string fails the build). Bangla needs a
+  native-speaker review before the demo.
+- Organisations (step 0 of UC-6) done: `tika.organization` (+ `org_document`, `verification_decision`); clinic/agency
+  staff act only for an **approved** organisation (`permissions.org_approved`, checked every request; new clinic and
+  agency routes use `require_org_approved(...)` in `app/deps.py`). Seed: Mugda Ward 7, Mugda General (no plan yet) and
+  Baitul Safar approved; Kamalapur Community Clinic pending. `python -m seed.seed --orgs-only` adds missing orgs
+  without wiping anything.
+- UC-3 rabies + reminders done: reminder job (`app/services/reminders.py`, APScheduler every `REMINDER_INTERVAL_SECONDS`
+  in the API process, idempotent via `dedupe_key`): SMS 3 days and 1 day before (PEP also on the due day) to "first"
+  recipients, only 08:00–21:00 Dhaka (`REMINDER_HOURS`); when a dose becomes overdue a "missed" SMS to them, then after `escalate_after_hours` (24 h, PEP 12 h) an
+  escalation SMS to "escalation" relatives. Nothing reads plan state. `POST /rabies/start`, `GET /facilities`,
+  `GET /reminders/log` (on-screen SMS log), demo clock `GET /demo/clock`, `POST /demo/advance-clock`,
+  `POST /demo/reset-clock` (demo mode only; reset also deletes fast-forwarded messages so a rehearsal can repeat).
+  The demo clock is shared by everyone using the cloud DB: reset it after each rehearsal.
+  SMS provider `log` (default) or `twilio` (`app/services/sms.py`). One cycle at a time across processes (Postgres
+  advisory lock); each message row is committed before it is sent, so a failure never resends; the cycle is audited.
+- Next: UC-5 clinic (incl. hand-off queue, gated by `require_org_approved`), then UC-6 admin + billing, agency portal,
+  campaign/PWA.
+- Admin panel + billing MVP is now **Must** (UC-6, SRS 3.11 and 3.12; build after UC-3 and UC-5, about one day):
+  admin roles (super admin, verification officer, finance officer, content reviewer), phone OTP login (two-factor deferred);
+  `POST /orgs/apply` + verification queue with approve (optionally `{plan, mode: complimentary | trial, days}`),
+  reject with reason, request info; `POST /admin/subscriptions/grant` and `/revoke` (direct grant/upgrade, no payment);
+  plan catalogue; manual payment: `POST /billing/manual-payments` (payer submits method + transaction ID),
+  `POST /admin/payments/{id}/verify` and `/reject` (finance), `POST /admin/invoices/{id}/mark-paid` (finance records a
+  payment directly); `GET /admin/overview` (pending orgs, paying vs granted accounts, MRR,
+  payments awaiting verification and rejected payments, SMS cost, open hand-offs). When a grant or trial ends: families fall back to the free core,
+  organisations to pending payment. Admin screens: Overview, Organisations (queue + detail), People (search, no dose
+  data without a logged reason), Plans and grants, Payments. Tables: SRS section 5 (Organization, Subscription with
+  `source` = payment | invoice | admin_grant | trial, Upgrade_Request, Invoice, Payment, ...) in the `tika` schema.
+- Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
+
+## Folder layout
+- tika_tracker_frontend/: Round 1 mockup (React + Vite). Build on it; keep the existing screens, components and styling.
+  Replace mock data in src/data/mock.ts with real API calls one screen at a time. Do not redesign the UI.
+- tika_tracker_backend/: FastAPI backend (new). Owns the database, rules engine, RAG, reminders.
+- **One monorepo** (since 18 Dec): the root `tika_tracker/` folder is the git repo, holding CLAUDE.md, docs/, backend
+  and frontend. Remote: https://github.com/anindyakabbyabiswas/tika_tracker_frontend (to be renamed on GitHub later);
+  working branch `final-build`; `main` is still the Round 1 snapshot. Both earlier repos' histories are merged in;
+  their old `.git` folders are backed up in `../tika_tracker_git_backup_2026-12-18/`. Commit from the root.
+- The frontend talks to the backend only through the REST API in docs/SRS.md section 6.2.
