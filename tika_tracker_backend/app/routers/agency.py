@@ -7,7 +7,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -15,13 +15,16 @@ from app import clock
 from app.audit import audit
 from app.db import get_db
 from app.deps import Actor, require_org_approved
-from app.models import Agency, Consent, Dose, Person, TravelGroup, TravelMember
+from app.models import Agency, Consent, Dose, OrgMember, Person, TravelGroup, TravelMember
 from app.rules.engine import GivenDose, check_hajj, load_rules
 from app.schemas.agency import (AgencyInfoOut, AgencyOverviewOut, GroupDetailOut, GroupOut, HajjRuleOut, TravellerRowOut,
                                 TravelNudgeIn, TravelNudgeOut)
 from app.schemas.common import LocalisedName
+from app.schemas.roster import ClientEditIn, ClientIn, ClientRowOut, ClientsOut, GroupIn
 from app.services.permissions import age_years
+from app.services.registration import commit_or_409
 from app.services.reminders import contacts_for, send_travel_nudge
+from app.services.rosters import add_member, masked, member_of, my_org, remove_member, sharing_states
 
 router = APIRouter(tags=["agency"])
 staff = require_org_approved("agency")
@@ -141,3 +144,95 @@ def remind(agency_id: str, group_id: str, body: TravelNudgeIn, actor: Actor = De
         audit(db, actor.label, "agency.reminder", tika_id, actor.ip)
     db.commit()
     return TravelNudgeOut(people=len(targets), sms=sms, no_contact=no_contact, skipped=len(wanted) - len(targets))
+
+
+# ---------- clients and groups (SRS 3.14, FR-ORG-01/04) ----------
+
+def _client_row(m: OrgMember, sharing: str, group: TravelGroup, person: Person | None) -> ClientRowOut:
+    shared = sharing == "shared" and person is not None
+    return ClientRowOut(id=str(m.id), name=person.name_en if shared else m.display_name, booking_ref=m.ref_no,
+                        group_id=group.id, group_label=group.label, phone_masked=masked(m.phone_enc, str(m.id)),
+                        sharing=sharing, added_at=m.created_at, tika_id=person.tika_id if shared else None)
+
+
+@router.post("/agencies/{agency_id}/groups", response_model=GroupOut, status_code=201)
+def create_group(agency_id: str, body: GroupIn, actor: Actor = Depends(staff), db: Session = Depends(get_db)):
+    agency = _my_agency(db, actor, agency_id)
+    today = clock.today(db)
+    if body.departs <= today:
+        raise HTTPException(422, "The departure date must be in the future")
+    if db.scalar(select(TravelGroup.id).where(TravelGroup.agency_id == agency.id,
+                                              func.lower(TravelGroup.label) == body.label.lower())) is not None:
+        raise HTTPException(409, "You already have a group with this name")
+    g = TravelGroup(id=f"g-{uuid.uuid4().hex[:10]}", agency_id=agency.id, label=body.label, departs=body.departs, size=body.size)
+    db.add(g)
+    audit(db, actor.label, "agency.group.create", g.id, actor.ip)
+    db.commit()
+    return _group_out(g, today, 0, 0)
+
+
+@router.get("/agencies/{agency_id}/clients", response_model=ClientsOut)
+def clients(agency_id: str, group_id: str | None = None, actor: Actor = Depends(staff), db: Session = Depends(get_db)):
+    agency = _my_agency(db, actor, agency_id)
+    org = my_org(db, actor)
+    groups = {g.id: g for g in db.scalars(select(TravelGroup).where(TravelGroup.agency_id == agency.id))}
+    if group_id is not None and group_id not in groups:
+        raise HTTPException(404, "Not found")
+    q = select(OrgMember).where(OrgMember.org_id == org.id, OrgMember.kind == "client", OrgMember.status != "removed")
+    if group_id is not None:
+        q = q.where(OrgMember.group_id == group_id)
+    rows = db.scalars(q.order_by(OrgMember.display_name)).all()
+    states = sharing_states(db, org, list(rows))
+    ids = [m.person_id for m in rows if states[m.id] == "shared"]
+    people = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_(ids)))} if ids else {}
+    out = [_client_row(m, states[m.id], groups[m.group_id], people.get(m.person_id)) for m in rows if m.group_id in groups]
+    for r in out:
+        if r.tika_id:
+            audit(db, actor.label, "agency.client_read", r.tika_id, actor.ip)
+    db.commit()
+    return ClientsOut(total=len(out), shared=sum(r.sharing == "shared" for r in out),
+                      waiting=sum(r.sharing == "waiting" for r in out), rows=out)
+
+
+@router.post("/agencies/{agency_id}/clients", response_model=ClientRowOut, status_code=201)
+def add_client(agency_id: str, body: ClientIn, actor: Actor = Depends(staff), db: Session = Depends(get_db)):
+    agency = _my_agency(db, actor, agency_id)
+    group = _group(db, agency, body.group_id)
+    m = add_member(db, actor, my_org(db, actor), "client", body.name, body.phone, ref_no=body.booking_ref, group_id=group.id)
+    return _client_row(m, "waiting", group, None)
+
+
+@router.patch("/agencies/{agency_id}/clients/{member_id}", response_model=ClientRowOut)
+def edit_client(agency_id: str, member_id: uuid.UUID, body: ClientEditIn, actor: Actor = Depends(staff),
+                db: Session = Depends(get_db)):
+    agency = _my_agency(db, actor, agency_id)
+    org = my_org(db, actor)
+    m = member_of(db, org, member_id, "client")
+    fields = body.model_dump(exclude_unset=True)
+    if fields.get("name"):
+        m.display_name = fields["name"]
+    if "booking_ref" in fields:
+        m.ref_no = fields["booking_ref"] or None
+    if fields.get("group_id") and fields["group_id"] != m.group_id:
+        new = _group(db, agency, fields["group_id"])
+        if m.status == "linked" and m.person_id:
+            if db.get(TravelMember, (new.id, m.person_id)) is not None:
+                raise HTTPException(409, "This client is already in that group")
+            old = db.get(TravelMember, (m.group_id, m.person_id))
+            if old is not None:
+                db.delete(old)
+            db.add(TravelMember(group_id=new.id, person_id=m.person_id))
+        m.group_id = new.id
+    audit(db, actor.label, "roster.client.edit", str(m.id), actor.ip)
+    commit_or_409(db)
+    state = sharing_states(db, org, [m])[m.id]
+    person = db.get(Person, m.person_id) if state == "shared" else None
+    return _client_row(m, state, db.get(TravelGroup, m.group_id), person)
+
+
+@router.delete("/agencies/{agency_id}/clients/{member_id}", status_code=204)
+def remove_client(agency_id: str, member_id: uuid.UUID, actor: Actor = Depends(staff), db: Session = Depends(get_db)):
+    _my_agency(db, actor, agency_id)
+    org = my_org(db, actor)
+    remove_member(db, actor, org, member_of(db, org, member_id, "client"))
+    return Response(status_code=204)

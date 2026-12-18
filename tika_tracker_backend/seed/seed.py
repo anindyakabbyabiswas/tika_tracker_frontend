@@ -12,15 +12,15 @@ import random
 import uuid
 from datetime import date, timedelta
 
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
 
 from app import clock
 from app.db import SessionLocal
-from app.models import (Account, AdminUser, Agency, Invoice, OrgDocument, Payment, Plan, Subscription, DemoSimRegistry, Campaign, Clinic, Consent, Course, Dose, Organization, Permission, Person, Relationship,
+from app.models import (Account, AdminUser, Agency, Invoice, OrgDocument, OrgMember, Payment, Plan, Subscription, DemoSimRegistry, Campaign, Clinic, Consent, Course, Dose, Organization, Permission, Person, Relationship,
                         TravelGroup, TravelMember)
 from app.rules.engine import CourseInfo, GivenDose, Subject, compute_schedule, load_rules
-from app.security import encrypt_phone, hash_identifier, phone_lookup_hash
+from app.security import decrypt_phone, encrypt_phone, hash_identifier, phone_lookup_hash
 from app.services.billing import seed_plans
 
 RULES_VERSION = load_rules()["version"]
@@ -34,10 +34,12 @@ PHONES = {"rina": "01700000001", "karim": "01700000002", "abdul": "01700000003",
           "admin_verify": "01700000301", "admin_finance": "01700000302", "admin_content": "01700000303",
           "clinic2": "01700000110",
           # SRS 3.13: the Kamalapur applicant (signs in after approval) and the employer panel's HR contact
-          "clinic3": "01700000120", "employer": "01700000500"}
+          "clinic3": "01700000120", "employer": "01700000500",
+          # SRS 3.14: a garment worker with waiting sharing requests from her employer and an agency
+          "morsheda": "01700000010"}
 
 # Tables wiped on reseed. audit_log is append-only and kept; kb_* and assistant_log are kept too.
-WIPE = ["payment", "invoice", "subscription", "plan", "admin_user", "verification_decision", "org_document", "organization", "demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
+WIPE = ["org_member", "payment", "invoice", "subscription", "plan", "admin_user", "verification_decision", "org_document", "organization", "demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
         "consent", "permission", "relationship", "otp", "account", "person", "agency", "clinic", "app_setting"]
 
 
@@ -254,6 +256,7 @@ def seed_billing(db: Session) -> dict:
 # (key, role, display name, organisation name for staff, admin role)
 DEMO_ACCOUNTS = [
     ("rina", "family", "Rina Akter", None, None), ("karim", "family", "Karim Akter", None, None),
+    ("morsheda", "family", "Morsheda Begum", None, None),
     ("clinic", "clinic", "Mugda Ward 7 care team", "Mugda Ward 7 Clinic", None),
     ("clinic2", "clinic", "Mugda General billing desk", "Mugda General Hospital", None),
     ("clinic3", "clinic", "Kamalapur clinic in-charge", "Kamalapur Community Clinic", None),
@@ -293,6 +296,145 @@ def seed_accounts(db: Session) -> int:
             db.add(AdminUser(account_id=a.id, admin_role=admin_role))
     db.flush()
     return changed
+
+
+# ---------------- Organisation rosters (SRS 3.14) ----------------
+# Shapla Knitwear employees: (name_en, name_bn, sex, age, department, staff no, state, Td dose left undone)
+# state: shared | stopped (shared, then withdrew) | declined | waiting (no account yet)
+WORKERS = [
+    ("Shirin Akhter", "শিরিন আখতার", "F", 27, "Sewing", "SK-04821", "shared", ("TD", 3)),
+    ("Rokeya Khatun", "রোকেয়া খাতুন", "F", 34, "Sewing", "SK-03310", "shared", None),
+    ("Mizanur Rahman", "মিজানুর রহমান", "M", 41, "Cutting", "SK-01977", "shared", None),
+    ("Nasrin Sultana", "নাসরিন সুলতানা", "F", 23, "Finishing", "SK-05502", "shared", ("TD", 2)),
+    ("Jahanara Begum", "জাহানারা বেগম", "F", 38, "Finishing", "SK-02246", "shared", None),
+    ("Abul Kalam", "আবুল কালাম", "M", 52, "Quality and admin", "SK-00418", "shared", None),
+    ("Sumi Rani Das", "সুমি রানী দাস", "F", 29, "Sewing", "SK-06013", "shared", None),
+    ("Kamrul Hasan", "কামরুল হাসান", "M", 33, "Canteen", "SK-03877", "stopped", None),
+    ("Lovely Akter", "লাভলী আক্তার", "F", 25, "Finishing", "SK-04409", "declined", None),
+    ("Rashed Mia", "রাশেদ মিয়া", "M", 30, "Cutting", "SK-01205", "waiting", None),
+    ("Parul Begum", "পারুল বেগম", "F", 36, "Sewing", "SK-02718", "waiting", None),
+]
+# Mugda General's own patients: (name_en, name_bn, sex, age in days, Td/EPI dose left undone)
+MGH_PATIENTS = [
+    ("Tamanna Islam", "তামান্না ইসলাম", "F", 300, ("MR", 1)), ("Rifat Hossain", "রিফাত হোসেন", "M", 150, None),
+    ("Sabina Yasmin", "সাবিনা ইয়াসমিন", "F", 26 * 365, ("TD", 2)), ("Ayan Chowdhury", "আয়ান চৌধুরী", "M", 2 * 365, None),
+    ("Fahmida Akter", "ফাহমিদা আক্তার", "F", 19 * 365, None), ("Nazmul Huda", "নাজমুল হুদা", "M", 68 * 365, None),
+    ("Mehjabin Noor", "মেহজাবিন নূর", "F", 95, ("PENTA", 1)), ("Tanvir Ahmed", "তানভীর আহমেদ", "M", 7 * 365, None),
+]
+MORSHEDA_TIKA = "TT-1994-5520"
+
+
+def _roster_person(db: Session, tika_id: str, name_en: str, name_bn: str, dob: date, sex: str, phone: str, *,
+                   clinic: str | None, area: str, skip: tuple[str, int] | None, place: str, today: date,
+                   guardian: str | None = None, nid: str | None = None) -> Person:
+    """The person with this Tika ID, created once with a rules-engine history (idempotent)."""
+    p = db.scalar(select(Person).where(Person.tika_id == tika_id))
+    if p is not None:
+        return p
+    p = person(db, tika_id, name_en, name_bn, dob, sex, phone=phone, clinic=clinic, area=area, guardian=guardian, nid=nid)
+    for g in fill_history(p, today, skip=skip):
+        dose(db, p, g.vaccine_code, g.dose_no, g.date, place)
+    return p
+
+
+def _grant_once(db: Session, p: Person, scope: str, to: str) -> None:
+    if db.scalar(select(Consent.id).where(Consent.person_id == p.id, Consent.scope == scope, Consent.granted_to == to,
+                                          Consent.withdrawn_at.is_(None))) is None:
+        consent(db, p, scope, to)
+
+
+def _member_once(db: Session, org: Organization, kind: str, name: str, phone: str | None, *, person_: Person | None = None,
+                 status: str = "invited", ref_no: str | None = None, department: str | None = None,
+                 group_id: str | None = None) -> bool:
+    ph = phone_lookup_hash(phone) if phone else None
+    q = select(OrgMember.id).where(OrgMember.org_id == org.id, OrgMember.kind == kind)
+    q = q.where(OrgMember.group_id == group_id) if group_id else q
+    same = [OrgMember.phone_hash == ph] if ph else []
+    same += [OrgMember.person_id == person_.id] if person_ is not None else []
+    q = q.where(or_(*same))
+    if db.scalar(q) is not None:
+        return False
+    db.add(OrgMember(id=uuid.uuid4(), org_id=org.id, kind=kind, display_name=name, ref_no=ref_no, department=department,
+                     group_id=group_id, phone_hash=ph, phone_enc=encrypt_phone(phone) if phone else None,
+                     person_id=person_.id if person_ else None, status=status,
+                     linked_at=clock.now(db) if status == "linked" else None))
+    db.flush()
+    return True
+
+
+def seed_rosters(db: Session) -> dict:
+    """Employees, clients, Mugda General's patients and Morsheda's waiting requests. Adds only what is missing, so it
+    is safe on the shared cloud DB (python -m seed.seed --orgs-only). Run after seed_accounts."""
+    rng_state = random.getstate()
+    random.seed(1220)
+    today = clock.today(db)
+    orgs = {o.name: o for o in db.scalars(select(Organization))}
+    shapla, baitul, mgh = orgs.get("Shapla Knitwear Ltd (sample)"), orgs.get("Baitul Safar Hajj & Umrah"), orgs.get("Mugda General Hospital")
+    added = {"employees": 0, "clients": 0, "mgh_patients": 0}
+
+    # Morsheda: a garment worker with her own account and two waiting requests (FR-ORG-02 on stage).
+    morsheda = _roster_person(db, MORSHEDA_TIKA, "Morsheda Begum", "মোরশেদা বেগম", years_ago(today, 31, 70), "F",
+                              PHONES["morsheda"], clinic=None, area="Tejgaon, Dhaka", skip=None,
+                              place="Tejgaon Urban Health Centre", today=today, nid="19942694511055200")
+    _grant_once(db, morsheda, "family_share", "linked_family")
+    acc = db.scalar(select(Account).where(Account.phone_hash == phone_lookup_hash(PHONES["morsheda"])))
+    if acc is not None and acc.person_id is None:
+        acc.person_id, acc.display_name = morsheda.id, "Morsheda Begum"
+
+    if shapla is not None:
+        for i, (en, bn, sex, age, dept, staff_no, state, skip) in enumerate(WORKERS):
+            phone = f"01700000{600 + i}"
+            p = None
+            if state in ("shared", "stopped"):
+                p = _roster_person(db, f"TT-41{i:02d}-{(3571 * (i + 7)) % 10000:04d}", en, bn, years_ago(today, age, 40 + i * 9),
+                                   sex, phone, clinic=None, area="Tejgaon, Dhaka", skip=skip,
+                                   place="Tejgaon Urban Health Centre", today=today)
+                if state == "shared":
+                    _grant_once(db, p, "employer_status", f"employer:{shapla.id}")
+                elif db.scalar(select(Consent.id).where(Consent.person_id == p.id, Consent.scope == "employer_status")) is None:
+                    # shared once, then withdrew it in Manage access (FR-ORG-07)
+                    db.add(Consent(person_id=p.id, scope="employer_status", granted_to=f"employer:{shapla.id}",
+                                   granted_at=clock.now(db) - timedelta(days=40), withdrawn_at=clock.now(db) - timedelta(days=9)))
+            status = {"shared": "linked", "stopped": "linked", "declined": "declined", "waiting": "invited"}[state]
+            added["employees"] += _member_once(db, shapla, "employee", en, phone, person_=p, status=status,
+                                               ref_no=staff_no, department=dept)
+        added["employees"] += _member_once(db, shapla, "employee", "Morsheda Begum", PHONES["morsheda"],
+                                           ref_no="SK-05120", department="Sewing")
+
+    if baitul is not None:
+        # Every pilgrim already in a group is a client: linked when they shared, otherwise still waiting.
+        rows = db.execute(select(TravelMember, Person, TravelGroup).join(Person, Person.id == TravelMember.person_id)
+                          .join(TravelGroup, TravelGroup.id == TravelMember.group_id)
+                          .where(TravelGroup.agency_id == baitul.agency_id).order_by(TravelGroup.id, Person.name_en)).all()
+        for n, (tm, p, g) in enumerate(rows):
+            shared = db.scalar(select(Consent.id).where(Consent.person_id == p.id, Consent.scope == "agency_status",
+                                                        Consent.granted_to == f"agency:{baitul.agency_id}",
+                                                        Consent.withdrawn_at.is_(None)).limit(1)) is not None
+            phone = decrypt_phone(p.phone_enc) if p.phone_enc else None
+            if not shared and phone is None:
+                continue
+            added["clients"] += _member_once(db, baitul, "client", p.name_en, phone, person_=p,
+                                             status="linked" if shared else "invited", ref_no=f"BS-27-{101 + n:03d}",
+                                             group_id=g.id)
+        if db.get(TravelGroup, "umrah-feb") is not None:
+            added["clients"] += _member_once(db, baitul, "client", "Morsheda Begum", PHONES["morsheda"],
+                                             ref_no="BS-27-131", group_id="umrah-feb")
+        if db.get(TravelGroup, "hajj-a") is not None:
+            added["clients"] += _member_once(db, baitul, "client", "Jamal Uddin", "01700000620",
+                                             ref_no="BS-27-132", group_id="hajj-a")
+
+    if mgh is not None and mgh.clinic_id:
+        for i, (en, bn, sex, days, skip) in enumerate(MGH_PATIENTS):
+            tid = f"TT-52{i:02d}-{(4409 * (i + 5)) % 10000:04d}"
+            if db.scalar(select(Person.id).where(Person.tika_id == tid)) is None:
+                p = _roster_person(db, tid, en, bn, today - timedelta(days=days), sex, f"0171100{i:04d}",
+                                   clinic=mgh.clinic_id, area="Mugda Ward 6", skip=skip, place="Mugda General Hospital",
+                                   today=today, guardian="Guardian (synthetic)" if days < 18 * 365 else None)
+                _grant_once(db, p, "clinic_share", f"clinic:{mgh.clinic_id}")
+                added["mgh_patients"] += 1
+    db.flush()
+    random.setstate(rng_state)
+    return added
 
 
 def seed(db: Session) -> dict:
@@ -443,9 +585,10 @@ def seed(db: Session) -> dict:
     db.add(Campaign(vaccine_code="OPV", title_en="Polio drops campaign", title_bn="পোলিও টিকা ক্যাম্পেইন",
                     age_min_days=0, age_max_days=1825, area=WARD,
                     start_date=today + timedelta(days=3), end_date=today + timedelta(days=5)))
+    rosters = seed_rosters(db)
     db.commit()
     return {"today": today.isoformat(), "household": 6, "ward_patients": len(WARD_NAMES),
-            "overdue_children": overdue_count, "travellers": len(travellers) + 1}
+            "overdue_children": overdue_count, "travellers": len(travellers) + 1, **rosters}
 
 
 if __name__ == "__main__":
@@ -454,7 +597,7 @@ if __name__ == "__main__":
         if "--orgs-only" in sys.argv:  # adds missing demo organisations, plans, admin roles; wipes nothing
             print({"organizations_added": seed_organizations(session), **seed_billing(session),
                    "traveller_phones_added": backfill_traveller_phones(session),
-                   "demo_accounts_ready": seed_accounts(session)})
+                   "demo_accounts_ready": seed_accounts(session), **seed_rosters(session)})
             session.commit()
         else:
             print(seed(session))

@@ -49,7 +49,8 @@ async function send(path: string, init: RequestInit & { panel?: Panel } = {}): P
 
 /** GET/POST as the account signed in to a panel. */
 export async function api<T>(panel: Panel, path: string, init: RequestInit = {}): Promise<T> {
-  return (await send(path, { ...init, panel })).json() as Promise<T>
+  const res = await send(path, { ...init, panel })
+  return (res.status === 204 ? undefined : res.json()) as Promise<T>   // DELETE answers 204 with no body
 }
 
 /** A file behind the API (licence document, payment slip), as a blob for an object URL. */

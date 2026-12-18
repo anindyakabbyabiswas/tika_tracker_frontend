@@ -22,6 +22,7 @@ This document is the single reference for the team, mentors and judges. It state
 - Clinic dashboard with QR dose confirmation and a ward-level overdue view
 - Digital vaccine card with QR code
 - Accounts with phone + password sign-in and five separate panels (Family, Clinic, Employer, Pilgrimage agency, Admin), section 3.13 (added 19 Dec)
+- Organisation rosters: clinics register and manage patients, employers manage employees, agencies manage clients, always with the person's consent, section 3.14 (added 20 Dec)
 
 **Added after the competitor review:** campaign alerts and a hand-off from the assistant to a health worker are now Must; six more features are Should or Could (section 3.10). The evidence is in [Tika Tracker — Competitor comparison](https://claude.ai/artifact/Hkez2AQ49T8PH94wKJpT7M).
 
@@ -55,8 +56,9 @@ Tika Tracker is a family-side companion to VaxEPI: it covers adults and family l
 | Family manager (usually the mother) | Registers the household, scans cards, gets reminders | Low-cost Android or basic phone | Primary |
 | Individual adult | Owns their record, accepts or refuses family links | Smartphone or basic phone | Primary |
 | Caregiver (relative, possibly abroad) | Gets escalation alerts, views linked records | Smartphone | Secondary |
-| Clinic staff | Scans QR, confirms doses, sees overdue lists | Desktop or tablet | Primary |
-| Employer HR / Hajj agency | Views staff or traveller compliance, with consent | Desktop | Secondary |
+| Clinic staff | Registers walk-in patients, scans QR, confirms doses, sees overdue lists, manages the clinic's patient list | Desktop or tablet | Primary |
+| Employer HR | Keeps the employee list (add, edit, remove) and sees the vaccine status of employees who agreed to share it | Desktop | Secondary |
+| Hajj/Umrah agency staff | Keeps travel groups and their clients (add, edit, remove) and checks travel readiness for clients who agreed to share it | Desktop | Secondary |
 | Admin | Verifies organisations, grants or sells plans, reviews rules and the knowledge base (sections 3.11, 3.12) | Desktop | Internal |
 
 ### 2.2 Operating environment
@@ -163,7 +165,7 @@ The demo needs every Must requirement below; 68 requirements across 12 features,
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FR-REC-01 | A person shall download or print a digital vaccine card with QR | Must |
-| FR-REC-02 | An employer or agency shall see compliance only for people who consented (agency portal built 19 Dec; employer portal is still sample data) | Could |
+| FR-REC-02 | An employer or agency shall see compliance only for people who consented (agency portal built 19 Dec; employer portal on live data since 20 Dec, section 3.14) | Must |
 
 ### 3.10 Features added from the competitor review
 
@@ -245,6 +247,32 @@ before an account can take over an existing record, because a password account a
 phone number. In the demo the OTP code is fixed, so record takeover is only as strong as a real SMS delivery makes it:
 it must not be enabled outside the demo until codes are actually sent to the phone. Demo accounts (whose password is
 public in the repository) can sign in only while `DEMO_MODE=true`, and demo mode is off unless set explicitly.
+
+### 3.14 Organisation rosters: patients, employees and clients (added 20 Dec)
+
+Clinics, employers and Hajj/Umrah agencies keep their own list of people. The list belongs to the organisation; the
+health record belongs to the person. An organisation adds someone by **name and mobile number** (plus a staff number
+and department for an employee, or a travel group and booking reference for a client). That alone shows the
+organisation nothing from the record. The account that uses that mobile number sees a **sharing request** in the
+Family panel, chooses which record it is about (their own, or one they manage, for example an elderly parent going on
+Hajj) and accepts or declines. Accepting grants one scoped, withdrawable consent; declining or withdrawing later
+leaves the organisation with only the name it typed. Nothing is ever merged: a request links an existing record, and
+a clinic registration runs the same duplicate check as FR-REG-04.
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-ORG-01 | An approved clinic, employer or agency shall add a person to its list by name and Bangladesh mobile number (employee: optional staff number and department; client: travel group and optional booking reference). The number is stored encrypted with a lookup hash; the same number cannot be on one organisation's list twice (per travel group for clients) | Must |
+| FR-ORG-02 | The Family account whose phone matches a request shall see it (organisation name and type, what it will see, the name typed) and accept it for their own record or one they manage, or decline it. Accepting records the consent (`employer_status` to `employer:<org>`, `agency_status` to `agency:<agency>`, `clinic_share` to `clinic:<clinic>`); a client also joins the travel group, a patient becomes registered with that clinic. When the number belongs to an account with a record, one SMS tells them a request is waiting | Must |
+| FR-ORG-03 | Employer: the employee list shows each entry's sharing state (waiting, shared, declined, stopped sharing) and, only for shared entries, the overall vaccine status and the next due vaccine and date computed by the rules engine, never dose history. HR edits staff number, department and name, and removes an employee; removal ends the sharing (consent withdrawn) and is audited | Must |
+| FR-ORG-04 | Agency: staff create travel groups (name, departure date, planned size), add, edit (name, booking reference, group) and remove clients. An accepted client appears in the group's readiness view (FR-REC-02); removing a client takes them out of the group and ends the sharing | Must |
+| FR-ORG-05 | Clinic: staff register a walk-in patient (names in English and Bangla, date of birth, sex, NID or birth registration number or no document, mobile, guardian name for a child, area) after the duplicate check. The patient's (or guardian's) agreement to share with the clinic is confirmed at the desk and stored as `clinic_share` consent. A possible match is shown without identifying details and staff choose "create new" only for a name/birth-date match; an NID/BRN already registered is never registered twice, and staff ask the record holder to share instead (FR-ORG-01) | Must |
+| FR-ORG-06 | Clinic: the patient list shows every person registered with the clinic who consented, with search, overall status and next due dose; staff edit the area and guardian name, and the mobile only while no account owns the record; staff remove a patient from the list, which ends the clinic link and its `clinic_share` consent. Waiting requests are listed and can be cancelled | Must |
+| FR-ORG-07 | In Manage access a person sees every organisation they share with, by name, and withdraws any of them at once; the organisation then sees "stopped sharing" | Must |
+| FR-ORG-08 | Every roster route checks the panel role, that the organisation is approved, and that the entry belongs to the caller's organisation; another organisation's entries answer 404. Every roster read and change is audited | Must |
+| FR-ORG-09 | A parent takes over a child's record a clinic registered: BRN and date of birth match, the record's stored mobile is the parent's OTP-verified phone, and nobody manages the record yet. This links the record to the parent (source "auto", ends at 18); it never copies or merges | Should |
+
+What each organisation sees after consent: a **clinic** the full record of its registered patients (as before,
+FR-CLN-01/02); an **employer** status and next due vaccine only; an **agency** travel readiness only (FR-REC-02).
 
 ## 4. AI and RAG subsystem
 
@@ -365,9 +393,23 @@ Each person is one row that owns their doses; families are links between people,
 
 **Entities added for sections 3.11 and 3.12:** Organization (id, type: clinic, employer, agency; name, address, contact, status), Org_Document (org_id, kind, file, uploaded_at), Verification_Decision (org_id, officer_id, decision, reason, at), Admin_User (id, role, two\_factor\_enabled: false in the demo), Account additions on 19 Dec (password\_hash, password\_changed\_at, failed\_logins, locked\_until, phone\_verified\_at, org\_id linking organisation staff, is\_demo; role adds `employer`), Plan (code, price, unit, version, active), Subscription (owner: person or organisation, plan_version, state, period_start, period_end, **source: payment, invoice, admin_grant, trial**, granted_by, grant_reason, grant_ends_at), Upgrade_Request (owner, plan_code, status, decided_by), Invoice (subscription_id, quantity, amount, status, pdf), Payment (invoice_id, method: bank_draft, bank_transfer, cheque, mobile_wallet; reference_id unique per method, amount, paid_on, proof_file, status: submitted, verified, rejected; submitted_by, verified_by, reason, verified_at). All in the private `tika` schema.
 
+**Entities added for section 3.14 (20 Dec):** Org_Member (id, org_id, kind: employee, client, patient; display_name, ref_no (staff number or booking reference), department, group_id (travel group, clients only), phone_hash, phone_enc, person_id once accepted, status: invited, linked, declined, removed; created_by, linked_at, removed_at). Employees and clients stay on the list after they are linked; for patients the row is only the sharing request, because the clinic's patients are the people registered with it who consented (Person.clinic_id + `clinic_share`). Consent gains the scope `employer_status`. A linked person is on an organisation's list once (unique index). Existing travel-group members were backfilled as linked clients by the migration.
+
 **Retention:** dose records are kept for life; assistant logs for 12 months; audit logs for 5 years. A person can export all their data or ask for deletion of everything except doses a clinic confirmed, which the clinic keeps under its own record duties.
 
-**Demo data:** one seeded household (Rina's family: 6 people), one clinic with 40 sample patients, and a knowledge base of about 25 documents. All names and numbers are synthetic.
+**Demo data:** one seeded household (Rina's family: 6 people), Mugda Ward 7 with 40 sample patients, Mugda General with 8 patients of its own, Shapla Knitwear with 12 employees (shared, waiting, declined and stopped-sharing cases), Baitul Safar with two travel groups of clients and one waiting request, and a knowledge base of about 25 documents. All names and numbers are synthetic. Each panel has real demo accounts (password `Tika@2026`, only while `DEMO_MODE=true`):
+
+| Panel | Account (mobile) | What it shows |
+| --- | --- | --- |
+| Family | Rina Akter (01700000001) | Household of six, rabies course, caregiver of Abdul |
+| Family | Karim Akter (01700000002) | Husband abroad, escalation alerts |
+| Family | Morsheda Begum (01700000010) | Garment worker with sharing requests from Shapla Knitwear and Baitul Safar waiting |
+| Clinic | Mugda Ward 7 care team (01700000100) | Overdue list, patients, hand-offs |
+| Clinic | Mugda General billing desk (01700000110) | Its own patients; pays for the Clinic plan in UC-6 |
+| Clinic | Kamalapur clinic in-charge (01700000120) | Pending application until UC-6 approves it |
+| Employer | Shapla Knitwear HR (01700000500) | Employee list and compliance |
+| Pilgrimage agency | Baitul Safar staff (01700000200) | Travel groups, clients, readiness |
+| Admin | Super admin, verification, finance, content reviewer (01700000300 to 303) | One account per admin role |
 
 ## 6. External interface requirements
 
@@ -377,7 +419,7 @@ The web app talks only to the Tika Tracker REST API; the API alone talks to the 
 
 | Screen | Users | Key elements |
 | --- | --- | --- |
-| Panel chooser (landing) | Everyone | Five panel cards: Family, Clinic, Employer, Pilgrimage agency, Admin |
+| Landing page | Everyone | Product page: what Tika Tracker does, how it works in four steps, who it is for (families, clinics, employers, Hajj/Umrah agencies, administrators) with a sign-in entry for each, privacy promises; no developer wording |
 | Sign in / create account (per panel) | Everyone | Phone + password, create account, in Clinic/Employer/Agency "Apply for your organisation", demo accounts list (demo mode only) |
 | Account menu (per panel) | Everyone signed in | Name, role and organisation, switch account, sign out, sign out of all panels |
 | Register and consent | Family manager, adult | ID type choice, optional phone OTP (required to take over a record), plain-language consent, duplicate dialog |
@@ -387,9 +429,13 @@ The web app talks only to the Tika Tracker REST API; the API alone talks to the 
 | Rabies mode | Family manager | First aid, nearest facilities, PEP tracker |
 | Ask Tika (assistant) | All family users | Chat in Bangla or English, cited answers, emergency banner |
 | Clinic dashboard | Clinic staff | QR scan, confirm dose, overdue table, send reminders, weekly chart |
+| Clinic patients | Clinic staff | Search, register a walk-in patient (duplicate check), ask an existing record holder to share, edit, remove, waiting requests |
+| Employer employees | Employer HR | Counts, department breakdown, filter and search, add / edit / remove employee, sharing state, status for those who share |
+| Agency clients | Agency staff | Travel groups (create), clients per group (add / edit / remove), sharing state; readiness view for those who share |
+| Sharing requests | Family | On Home: each waiting request with the organisation, what it will see, which record, accept or decline |
 | Vaccine card | All | Printable card with QR |
 
-Panels share one look (revamped lightly on 19 Dec with shadcn/ui components themed to the palette below); each panel has its own header and navigation. The UI follows the pitch deck's look: navy, blue and green on white, Montserrat for Latin text and Noto Sans Bengali for Bangla, a language switch on every screen.
+Panels share one look (revamped lightly on 19 Dec with shadcn/ui components themed to the palette below); each panel has its own header and navigation. Surfaces are opaque in both themes: cards, menus, dialogs, the header and the bottom navigation never let content show through; a dialog dims the page with one dark scrim (the same for shadcn dialogs and the older modals), and messages (toasts) sit above any scrim. Text meets WCAG AA contrast in light and dark, and layouts are checked at 360, 768 and 1280 px. The UI follows the pitch deck's look: navy, blue and green on white, Montserrat for Latin text and Noto Sans Bengali for Bangla, a language switch on every screen.
 
 ### 6.2 REST API (main endpoints)
 
@@ -418,6 +464,16 @@ Panels share one look (revamped lightly on 19 Dec with shadcn/ui components them
 | GET | /agencies/{id}/groups | The agency's travel groups, counts only, plus the Hajj rule figures from the rules file |
 | GET | /agencies/{id}/groups/{group_id} | Each pilgrim who shared status with the agency: ready / missing / expired / late (FR-REC-02) |
 | POST | /agencies/{id}/groups/{group_id}/remind | SMS to selected not-ready pilgrims and their family (once per day) |
+| POST | /agencies/{id}/groups | Create a travel group (FR-ORG-04) |
+| GET, POST | /agencies/{id}/clients | The agency's client list (optionally `?group_id=`) / add a client by name + mobile to a group |
+| PATCH, DELETE | /agencies/{id}/clients/{member_id} | Edit (name, booking reference, group) / remove a client, ending the sharing |
+| GET, POST | /employers/{org_id}/employees | Employee list with sharing state and, for shared entries, status / add an employee by name + mobile (FR-ORG-01/03) |
+| PATCH, DELETE | /employers/{org_id}/employees/{member_id} | Edit / remove an employee, ending the sharing |
+| GET, POST | /clinics/{id}/patients | Patient list and waiting requests / register a walk-in patient after the duplicate check (FR-ORG-05/06) |
+| PATCH, DELETE | /clinics/{id}/patients/{tika_id} | Edit area, guardian, mobile (no owner account only) / remove from the clinic's list |
+| POST, DELETE | /clinics/{id}/patient-requests, /clinics/{id}/patient-requests/{member_id} | Ask an existing record holder to share with the clinic / cancel the request |
+| GET | /me/share-requests | Sharing requests waiting for the signed-in family account (FR-ORG-02) |
+| POST | /me/share-requests/{id}/accept, /me/share-requests/{id}/decline | Accept for one of my records (own or managed) / decline |
 | GET/POST | /admin/campaigns | List campaigns (counts only) / create one: flags everyone eligible and texts whoever manages them (FR-NEW-02) |
 | GET | /admin/campaigns/areas | Areas with people, for the campaign form |
 | POST | /admin/campaigns/preview | How many people a draft campaign would reach (counts only) |
@@ -533,6 +589,13 @@ At the clinic, staff scan the son's QR, confirm the dose given, and see the ward
 
 A new clinic applies with its licence. The verification officer reviews the document and approves it **with a 30-day complimentary pilot plan in the same step**: no payment needed (FR-BIL-11). The admin also upgrades Rina's family to Family Plus directly, reason "pilot family" (FR-BIL-10). To show the paid path, a second clinic pays the Tk 2,000 plan by bank draft and enters the draft number in the app; the invoice shows "pending verification"; the finance officer checks it and verifies, and the plan turns Active. Entering the same draft number again is refused. The overview shows granted and paying accounts separately (FR-ADM-02, 03, 07; FR-BIL-01 to 04, 09 to 11, 13).
 
+### UC-7 Organisations manage their people (added 20 Dec)
+
+Shapla Knitwear HR adds Morsheda Begum by name and mobile; she sees the request in her Family panel, accepts it for
+her own record, and HR now sees "up to date" with her next Td date, never her doses. Baitul Safar adds a client to the
+Umrah group the same way. At Mugda General a walk-in patient is registered after the duplicate check, and a second
+attempt with the same NID is refused (FR-ORG-01 to 08).
+
 ### Demo script order (about 5 minutes)
 
 Each use case is shown in its own panel; open the panels needed side by side (separate windows) and sign each one in from its demo accounts list before the demo starts (FR-ACC-06).
@@ -543,7 +606,8 @@ Each use case is shown in its own panel; open the panels needed side by side (se
 4. UC-3 rabies escalation with the live SMS
 5. UC-5 clinic dashboard
 6. UC-6 admin: approve a clinic with a free pilot plan, upgrade a family directly, then one manual payment verified by finance
-7. Close on the business model and SDG 3.8 metrics from the pitch deck
+7. UC-7 if time allows: an employer adds a worker who accepts in the Family panel
+8. Close on the business model and SDG 3.8 metrics from the pitch deck
 
 ## 10. Testing and acceptance criteria
 
@@ -556,7 +620,9 @@ The build is accepted when all Must requirements pass the checks below and the f
 | API | Every endpoint, including permission denials | pytest + httpx | All pass; no record readable without permission |
 | AI | Card reader, retrieval and faithfulness | Evaluation script over the test sets in 4.4 | Meets every target in 4.4 |
 | AI safety | Emergency, out-of-scope and prompt-injection prompts | Evaluation script, 20 + 10 prompts | 100% handled safely |
+| API | Roster isolation and consent: another organisation's entries, unapproved organisations, other people's requests, removal ends sharing | pytest + httpx | All denials answer 403/404; nothing visible before consent |
 | Frontend | Screens in both languages on a 360 px screen | Playwright | No broken flow, no untranslated label |
+| End to end | Every demo account signs in; employer, agency and clinic roster flows; family accepts a request; landing page at 360, 768 and 1280 px in light and dark | Playwright (`tika_tracker_frontend/e2e`) against the local stack | All pass; no surface lets content show through |
 | End to end | UC-1 to UC-6 on the demo laptop | Manual run-through by a teammate who did not build it | All six complete in under 7 minutes |
 | Load | 50 concurrent users | Locust | API median under 500 ms |
 
@@ -630,4 +696,5 @@ The biggest demo risk is a network or API failure on stage; every AI step theref
 | UC-4 Ask Tika | FR-AST-01 to 06, FR-NEW-03, NFR-PRV-02, NFR-PERF-04, NFR-AVL-01 | Retrieval, faithfulness and safety sets |
 | UC-5 Clinic confirms a dose | FR-CLN-01 to 03, NFR-SEC-03 | API tests, end-to-end run |
 | Accounts and panels | FR-ACC-01 to 06, NFR-SEC-03, NFR-SEC-06 | Sign-up/sign-in/lockout/role-per-panel API tests, apply-then-approve test, Playwright sign-in per panel |
+| UC-7 Organisations manage their people | FR-ORG-01 to 09, FR-REC-02, NFR-SEC-03 | `tests/test_rosters.py`, Playwright `e2e/rosters.spec.ts` |
 | UC-6 Admin approves a clinic, with or without payment | FR-ADM-01 to 03, 07; FR-BIL-01 to 04, 09 to 11, 13 | API permission tests, manual-payment verify/reject and transaction-ID reuse tests, end-to-end run |

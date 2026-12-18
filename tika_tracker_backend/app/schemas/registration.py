@@ -97,7 +97,7 @@ class LinkRequestOut(ApiModel):
     relation: str | None
 
 
-ConsentScope = Literal["family_share", "clinic_share", "agency_status", "manage", "view"]
+ConsentScope = Literal["family_share", "clinic_share", "agency_status", "employer_status", "manage", "view"]
 # Person-to-person access ("manage"/"view") is granted only by accepting a link request, so Consent and Permission
 # never disagree; this endpoint grants sharing with family, a clinic or an agency.
 GrantScope = Literal["family_share", "clinic_share", "agency_status"]
@@ -120,5 +120,6 @@ class ConsentOut(ApiModel):
     id: str
     scope: ConsentScope
     granted_to: str
+    grantee_name: str | None = None   # the clinic, agency or employer by name (FR-ORG-07)
     granted_at: str
     withdrawn_at: str | None

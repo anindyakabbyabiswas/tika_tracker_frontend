@@ -33,6 +33,8 @@ consent-based family links with escalation, Bangla, and basic phones.
 - **Payment never limits safety:** reminders, rabies tracking and the emergency message stay free for every account,
   whatever its plan state (active, trial, granted, past due, suspended).
 - Organisations (clinics, employers, agencies) see nothing until an admin approves them AND the person consents.
+  Adding someone to a roster (employee, client, patient request) only sends a sharing request to that mobile number;
+  nothing is shared until the family account accepts it. Employers see status + next due vaccine only, never doses.
 - Plans can start two ways in the demo: a **manual payment verified by finance** (bank draft, bank transfer/deposit,
   cheque or mobile-wallet send-money, identified by its transaction ID), or a **direct admin grant/upgrade with no
   payment**. An online gateway (SSLCOMMERZ, bKash) comes later.
@@ -116,6 +118,10 @@ Should/Could items (SRS 3.10 to 3.12) only after every Must passes.
 Rina Akter's household (Dhaka): Rina 32 (Td up to date), husband Karim 38 (abroad, gets alerts),
 father-in-law Abdul 67 (Rina is caregiver, flu due), son Rafi 9 (rabies PEP: dose 3 due tomorrow),
 daughter Nusrat 14 (HPV done), newborn 6 days (BCG + OPV-0 due). One clinic, "Mugda Ward 7", with 40 synthetic patients.
+Rosters (`seed_rosters` in `seed/seed.py`, also run by `--orgs-only`): Shapla Knitwear (employer) with 12 employees in
+every sharing state; Baitul Safar clients with booking refs; Mugda General with 8 patients; Morsheda Begum
+(01700000010, family) with waiting requests from Shapla Knitwear and Baitul Safar. Every demo password is `Tika@2026`;
+the full account list is in `tika_tracker_backend/docs/LOCAL_SETUP.md` ("Demo accounts").
 
 ## How to work in this repo
 - Plan before coding: propose a short plan mapped to requirement IDs, then implement in small, tested steps.
@@ -195,7 +201,7 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   active `agency_status` consent for this agency; status from `rules.engine.check_hajj` and the rules file, plus ACWY
   date/product/valid-until and "flu within the yearly interval"; those who did not share are only counted; each row
   audited), `POST .../remind` (SMS to the not-ready pilgrim's alert contacts, once per pilgrim per group per day;
-  ready, unshared and other-group ids skipped). Screen `src/screens/AgencyScreen.tsx`; the employer portal stays sample data.
+  ready, unshared and other-group ids skipped). Screen `src/screens/AgencyScreen.tsx`.
 - Campaigns (FR-NEW-02) done: admin **Campaigns** tab (content reviewer = the doctor role, and super admin;
   `app/routers/admin_campaigns.py`): vaccine from the rules file, area (from people's areas), age band, optional sex,
   dates (start not in the past, at most 90 days); live preview shows counts only (eligible / reachable by SMS), never
@@ -214,6 +220,22 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   Overview; `app/services/demo_reset.py`) puts Kamalapur back to pending, removes Mugda General's and Rina's
   plans/invoices/payments; touches nothing else and is audited. Rehearsal fixes of 19 Dec: OPV dose 0 accepted, dose
   numbers checked against the rules file, the sample scan card dated from the person's birth.
+- Organisation rosters (SRS 3.14, FR-ORG-01..09, UC-7) done 20 Dec: table `tika.org_member` (migration
+  `20261220000000_org_members.sql`; kind employee | client | patient; status invited | linked | declined | removed; one
+  live row per org + phone (per group for clients)). Code: `app/services/rosters.py`, routers `employer.py`
+  (`/employers/{org_id}/employees`), `agency.py` (`POST /agencies/{id}/groups`, `/agencies/{id}/clients`),
+  `clinic_patients.py` (`/clinics/{id}/patients`, `/patient-requests`), `share_requests.py` (`/me/share-requests`,
+  accept/decline). Accept grants a scoped consent (`employer_status` -> `employer:<org uuid>`, `agency_status`,
+  `clinic_share`); removal ends it. Clinic walk-ins go through `find_candidates` first. FR-ORG-09: a parent takes over a
+  clinic-registered child on self sign-up (BRN + DOB match, record phone = verified account phone, no manager yet).
+  Frontend: `EmployerScreen`, `ClinicPatientsScreen` (Clinic > Patients), `AgencyClientsScreen` (Agency > Clients),
+  `components/roster/ShareRequests` on Home; Manage access names organisations from `grantee_name`. Tests:
+  `tests/test_rosters.py` (14) and the Playwright suite `tika_tracker_frontend/e2e/` (`npm run e2e`, local stack on
+  8001/5174, see LOCAL_SETUP "End-to-end tests").
+- Landing page revamp + overlay fixes (20 Dec): product copy in EN + BN (`landS` in `src/i18n.ts`), no developer
+  wording ("panel" is never shown to users: they are "portals"), demo guide link only in demo mode
+  (`app/useDemoMode.ts`). One opaque scrim for all overlays (`.tika-scrim` / `.modal-backdrop` in
+  `theme-dark-overrides.css`), toasts at z-index 100 above dialogs.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout

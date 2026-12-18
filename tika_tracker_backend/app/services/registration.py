@@ -112,6 +112,26 @@ def claimable(db: Session, acc: Account, body: RegisterIn, found: list[Candidate
     return None
 
 
+def guardian_claimable(db: Session, acc: Account, body: RegisterIn, found: list[Candidate]) -> Person | None:
+    """FR-ORG-09: a parent takes over the record of a child a clinic registered. The BRN and date of birth match one
+    record, the record's stored mobile is this account's OTP-verified phone, and nobody manages it yet. This links
+    the record to the parent; it never copies or merges."""
+    if acc.phone_verified_at is None or body.relation != "child" or body.id_type != "brn":
+        return None
+    ids = [c.person for c in found if c.reason == "id"]
+    if len(ids) != 1:
+        return None
+    p = ids[0]
+    if p.dob != body.dob or p.status != "active" or p.phone_hash is None or p.phone_hash != acc.phone_hash:
+        return None
+    if db.scalar(select(Account.id).where(Account.person_id == p.id)) is not None:
+        return None
+    if db.scalar(select(Permission.id).where(Permission.owner_id == p.id, Permission.level == "manage",
+                                             Permission.status == "active")) is not None:
+        return None
+    return p
+
+
 def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None, list[Candidate], set[uuid.UUID], bool]:
     """Returns (person, candidates, ids already in my family, claimed). Creates nothing when the check flags a match
     and the user has not answered "create a new record"; never creates a second record for the same NID/BRN.
@@ -153,6 +173,14 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
         audit(db, actor.label, f"person.claim.{route}", owned.tika_id, actor.ip)
         commit_or_409(db)
         return owned, [], set(), True
+    if me is not None and (child := guardian_claimable(db, acc, body, found)) is not None:
+        link(db, me, child, "parent", "child", acc.id)
+        db.add(Permission(owner_id=child.id, viewer_id=me.id, level="manage", source="auto", alert_role="first"))
+        if body.consent_family_share:
+            grant_consent(db, child, "family_share", "linked_family")
+        audit(db, actor.label, "person.claim.guardian", child.tika_id, actor.ip)
+        commit_or_409(db)
+        return child, [], set(), True
     if found and (not body.confirm_new or any(c.reason == "id" for c in found)):
         # Log which records this check pointed at, even when the response shows nothing identifying.
         for c in found:

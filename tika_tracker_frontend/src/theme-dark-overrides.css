@@ -9,3 +9,10 @@
 :root[data-theme="dark"] .theme-toggle{color:#f3c969}
 :root[data-theme="dark"] ::placeholder{color:hsl(212,15%,50%)}
 @media print{:root[data-theme="dark"] body,:root[data-theme="dark"] .app-shell{background:#fff;color:#0a2a4f}}
+
+/* One scrim for every overlay (Round 1 modals and shadcn dialogs), in both themes: a solid dark dimmer, never a tinted
+ * see-through blue. The generated theme turned the light scrim into translucent blue, which read as a broken surface. */
+.modal-backdrop,.tika-scrim{background:rgba(4,17,32,.62)!important;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+:root[data-theme="dark"] .modal-backdrop,:root[data-theme="dark"] .tika-scrim{background:rgba(0,0,0,.7)!important}
+/* Surfaces that float over content stay fully opaque. */
+:root[data-theme="dark"] .modal{background:hsl(214,30%,14.5%)}

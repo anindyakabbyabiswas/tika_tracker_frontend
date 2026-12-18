@@ -8,9 +8,6 @@ import { api, ApiError } from '../api/client'
 import type { ConsentOut } from '../api/types'
 import { fmtDate, t } from '../i18n'
 
-const CLINICS: Record<string, string> = { 'mugda-w7': 'Mugda Ward 7' }
-const AGENCIES: Record<string, string> = { 'baitul-safar': 'Baitul Safar' }
-
 /** Privacy and consent (FR-REG-05, FR-FAM-02, NFR-PRV-01): what this person has agreed to share, with whom,
  *  and a switch to withdraw each one. Shows the "growing up" note for minors. */
 export function AdultScreen() {
@@ -34,8 +31,10 @@ export function AdultScreen() {
   const label = (c: ConsentOut) => {
     const [kind, id] = c.granted_to.split(/:(.*)/s)
     if (c.scope === 'family_share') return a.family
-    if (kind === 'clinic') return t(a.clinic, { name: CLINICS[id] ?? id }, lang)
-    if (kind === 'agency') return t(a.agency, { name: AGENCIES[id] ?? id }, lang)
+    // The API names the clinic, agency or employer (grantee_name); the raw id is only a fallback.
+    if (kind === 'clinic') return t(a.clinic, { name: c.grantee_name ?? id }, lang)
+    if (kind === 'agency') return t(a.agency, { name: c.grantee_name ?? id }, lang)
+    if (kind === 'employer') return t(a.employer, { name: c.grantee_name ?? a.employerUnknown }, lang)
     const name = people.find(p => p.id === id)?.name ?? id
     return t(c.scope === 'manage' ? a.manages : a.views, { name }, lang)
   }

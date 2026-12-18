@@ -7,12 +7,15 @@ import { SignInPanel } from './components/panels/SignInPanel'
 import { OrgGate } from './components/panels/OrgGate'
 import type { MeAccount } from './api/types'
 import { BottomNav, Header } from './components/Shell'
-import { EmployerPortal } from './screens/Partners'
+import { EmployerScreen } from './screens/EmployerScreen'
+import { AgencyClientsScreen } from './screens/AgencyClientsScreen'
+import { ClinicPatientsScreen } from './screens/ClinicPatientsScreen'
 import { AgencyScreen } from './screens/AgencyScreen'
 import { AppProvider, useApp } from './app/AppContext'
 import { FamilyProvider } from './app/FamilyData'
 import { Modals } from './app/Modals'
 import { ALERT_COUNT, panelOf, type PanelId } from './app/ui'
+import { useDemoMode } from './app/useDemoMode'
 import { LandingScreen } from './screens/LandingScreen'
 import { RegisterScreen } from './screens/RegisterScreen'
 import { HomeScreen } from './screens/HomeScreen'
@@ -44,6 +47,7 @@ const orgOpen = (me: MeAccount, panel: PanelId) =>
 function Shell() {
   const { d, screen, go, lang, setLang, theme, setTheme, notify, toast, setModal } = useApp()
   const { account } = useAuth()
+  const demo = useDemoMode()
   const panel = panelOf(screen)
   const me = panel ? account(panel) : null
   const isOrgPanel = panel === 'clinic' || panel === 'employer' || panel === 'agency'
@@ -68,9 +72,11 @@ function Shell() {
     {screen === 'ask' && <AskScreen/>}
     {screen === 'reminders' && <RemindersScreen/>}
     {screen === 'adult' && <AdultScreen/>}
-    {screen === 'employer' && <EmployerPortal notify={notify}/>}
+    {screen === 'employer' && <EmployerScreen/>}
     {screen === 'agency' && <AgencyScreen/>}
     {screen === 'clinic' && <ClinicScreen/>}
+    {screen === 'clinic-patients' && <ClinicPatientsScreen/>}
+    {screen === 'agency-clients' && <AgencyClientsScreen/>}
     {(screen === 'clinic-billing' || screen === 'employer-billing' || screen === 'agency-billing') && isOrgPanel && <BillingScreen key={panel} panel={panel}/>}
     {screen === 'admin' && <AdminScreen/>}
     {screen === 'digital' && <DigitalCardScreen/>}
@@ -83,7 +89,7 @@ function Shell() {
       panel={me ? panel : null} familyNav={showFamilyNav} orgNav={isOrgPanel && open} page={screen} navigate={go} alertCount={ALERT_COUNT} />
     {body}
     {showFamilyNav && <BottomNav lang={lang} page={screen} navigate={go} alertCount={ALERT_COUNT}/>}
-    <footer className={`site-footer ${showFamilyNav ? 'with-nav' : ''}`}><span>© 2026 Tika Tracker · A demo for healthier families</span><button onClick={() => setModal('guide')}>Demo guide</button></footer>
+    <footer className={`site-footer ${showFamilyNav ? 'with-nav' : ''}`}><span>© 2026 Tika Tracker · {d.landS.footer}</span>{demo && <button onClick={() => setModal('guide')}>{d.demoGuide}</button>}</footer>
     {toast && <div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
     <Modals/>
   </div>

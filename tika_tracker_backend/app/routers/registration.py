@@ -18,7 +18,7 @@ def _initials(name: str) -> str:
     return " ".join(w[0] + "." for w in name.split() if w)
 
 
-def _candidate(c, in_family: bool) -> DuplicateCandidateOut:
+def candidate_out(c, in_family: bool) -> DuplicateCandidateOut:
     p = c.person
     if in_family:
         return DuplicateCandidateOut(tika_id=p.tika_id, name=LocalisedName(en=p.name_en, bn=p.name_bn),
@@ -37,7 +37,7 @@ def create_person(body: RegisterIn, actor: Actor = Depends(require_role("family"
     can never be registered twice."""
     person, found, mine, claimed = register(db, actor, body)
     if person is None:
-        return RegisterOut(status="possible_duplicate", candidates=[_candidate(c, c.person.id in mine) for c in found])
+        return RegisterOut(status="possible_duplicate", candidates=[candidate_out(c, c.person.id in mine) for c in found])
     years, days = age_parts(person.dob, clock.today(db))
     return RegisterOut(status="claimed" if claimed else "created", person=PersonOut(
         tika_id=person.tika_id, name_en=person.name_en, name_bn=person.name_bn, dob=person.dob, age_years=years,

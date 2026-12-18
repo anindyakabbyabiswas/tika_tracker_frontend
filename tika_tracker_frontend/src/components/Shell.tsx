@@ -1,4 +1,4 @@
-import { Bell, HeartPulse, House, UsersRound, ScanLine, CircleUserRound, ArrowLeft, Moon, Sun, LayoutDashboard, CreditCard } from 'lucide-react'
+import { Bell, HeartPulse, House, UsersRound, ScanLine, CircleUserRound, ArrowLeft, Moon, Sun, LayoutDashboard, CreditCard, Contact } from 'lucide-react'
 import { AccountMenu, PanelSwitcher } from './panels/AccountMenu'
 import type { PanelId } from '../app/ui'
 import type { ReactNode } from 'react'
@@ -27,6 +27,8 @@ export function Header({ theme, toggleTheme, lang, setLang, onHome, panel, famil
   const d = dictionary[lang]
   const active = tabFor(page)
   const billing = panel ? `${panel}-billing` : ''
+  // The employer dashboard is its employee list; clinics and agencies keep their list on its own page.
+  const roster = panel === 'clinic' ? 'clinic-patients' : panel === 'agency' ? 'agency-clients' : null
   return <header className="topbar">
     <button className="brand" onClick={onHome} aria-label={d.authS.choose}><span className="brand-mark"><HeartPulse size={20}/></span><span>Tika <b>Tracker</b></span></button>
     {familyNav && <nav className="top-nav" aria-label={d.authS.panels.family}>
@@ -35,7 +37,8 @@ export function Header({ theme, toggleTheme, lang, setLang, onHome, panel, famil
       </button>)}
     </nav>}
     {orgNav && panel && <nav className="top-nav" aria-label={d.authS.panels[panel]}>
-      {([[panel, d.authS.dashboard, LayoutDashboard], [billing, d.authS.billing, CreditCard]] as const).map(([id, label, Icon]) =>
+      {([[panel, d.authS.dashboard, LayoutDashboard], ...(roster ? [[roster, panel === 'clinic' ? d.patientsS.nav : d.clientsS.nav, Contact] as const] : []),
+        [billing, d.authS.billing, CreditCard]] as const).map(([id, label, Icon]) =>
         <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={17}/>{label}</button>)}
     </nav>}
     <div className="header-right">

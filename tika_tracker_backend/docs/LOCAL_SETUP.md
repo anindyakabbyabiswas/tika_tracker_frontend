@@ -121,12 +121,33 @@ createdb -p 5433 tika_test
 
 The tests rebuild `tika_test` from the migration files and never touch Supabase. Postgres does not restart on its own after a reboot, so run the `pg_ctl ... start` line again.
 
+### End-to-end tests (Playwright)
+
+They run the real web app against an API on the local test database (port 8001), never against Supabase. After
+`pytest` (which rebuilds `tika_test`), seed it once, then start the API and the web app:
+
+```bash
+# keys for the test DB only (not secrets); make a Fernet key once and keep it outside the repo
+export DATABASE_URL=postgresql+psycopg://localhost:5433/tika_test ID_HASH_SALT=test-salt-0123456789 \
+  PHONE_HMAC_KEY=test-hmac-0123456789 JWT_SECRET=test-jwt-0123456789abcdef PHONE_FERNET_KEY=<a Fernet key> \
+  DEMO_MODE=true RUN_SCHEDULER=false SMS_PROVIDER=log GEMINI_API_KEY= OPENROUTER_API_KEY= CORS_ORIGINS=http://localhost:5174
+.venv/bin/python -m seed.seed && .venv/bin/uvicorn app.main:app --port 8001
+# other terminal
+cd ../tika_tracker_frontend && VITE_API_URL=http://localhost:8001 npx vite --port 5174
+# third terminal
+cd ../tika_tracker_frontend && npm run e2e
+```
+
+The suite (`tika_tracker_frontend/e2e/`) signs every demo account in, runs the employer, clinic and agency roster flows,
+checks the landing page at 360, 768 and 1280 px in both themes, and checks overlays are opaque. Tests clean up what
+they add, so they can run again without a reseed.
+
 ## 6. Frontend
 
 ```bash
 cd ../tika_tracker_frontend
 npm ci
-npx playwright install chromium   # only for the screenshot checks
+npx playwright install chromium   # only for the end-to-end tests
 ```
 
 The web app reads `VITE_API_URL` and defaults to `http://localhost:8000`. To use an API on another machine, create `tika_tracker_frontend/.env.local` with `VITE_API_URL=http://<ip>:8000`, and add that origin to `CORS_ORIGINS` in the backend `.env`.
@@ -151,10 +172,10 @@ mode the sign-in page lists that panel's demo accounts: press one to fill the ph
 
 | Panel | Demo accounts (phone) |
 |---|---|
-| Family | Rina 01700000001, Karim 01700000002 |
+| Family | Rina 01700000001, Karim 01700000002, Morsheda Begum 01700000010 (has sharing requests waiting) |
 | Clinic | Mugda Ward 7 care team 01700000100, Mugda General billing desk 01700000110, Kamalapur in-charge 01700000120 (application pending until UC-6 approves it) |
-| Employer | Shapla Knitwear HR 01700000500 (sample data) |
-| Pilgrimage agency | Baitul Safar staff (listed on the sign-in page) |
+| Employer | Shapla Knitwear HR 01700000500 (12 synthetic employees) |
+| Pilgrimage agency | Baitul Safar staff 01700000200 |
 | Admin | super 01700000300, verification 01700000301, finance 01700000302, content reviewer 01700000303 |
 
 A new account can be made from any sign-in page except Admin. A new family account first adds its own record; a new
@@ -205,6 +226,22 @@ lapsed, Hasina and Nurul have no dose. **Remind 4 not ready** sends SMS to each 
 log; a second press the same day sends nothing). **Certificate** on a ready row opens the ACWY proof with the QR. The sample pilgrims have synthetic phones 01700000400–409 (an older
 cloud seed gets them from `python -m seed.seed --orgs-only`, which wipes nothing).
 
+### Organisation rosters (UC-7, SRS 3.14)
+
+Every password is `Tika@2026`.
+- **Employer** (Shapla Knitwear HR, 01700000500): the dashboard is the employee list. Seven employees share, so their
+  status and next due vaccine show; the others show only *Waiting*, *Declined* or *Stopped sharing*. **Add employee**
+  takes a name and a mobile number and sends a sharing request to that number. Edit and remove are on each row (remove
+  asks for a second press and ends the sharing).
+- **Family** (Morsheda Begum, 01700000010): Home shows *Sharing requests* from Shapla Knitwear and Baitul Safar.
+  **Share** grants the scoped consent; **Decline** shares nothing. Manage access lists each organisation by name.
+- **Clinic** (Mugda General, 01700000110) → **Patients**: 8 synthetic patients. **Register patient** runs the duplicate
+  check first; **Ask to share** sends a request to an existing record holder.
+- **Agency** (Baitul Safar, 01700000200) → **Clients**: create a travel group, add or move clients between groups.
+  Shared clients appear in the readiness dashboard.
+
+The cloud data gets these rows from `python -m seed.seed --orgs-only` (adds what is missing, wipes nothing).
+
 ### Campaign alert (FR-NEW-02)
 
 **Admin** panel signed in as the content reviewer (doctor, 01700000303) → **Campaigns**. Fill in titles in English and Bangla, vaccine
@@ -241,10 +278,20 @@ campaign with a reason; a full reset is a re-seed (tell the team first).
 
 ## Demo accounts (synthetic data)
 
-| Role | Phone | OTP |
+Password for every account: `Tika@2026` (demo mode only). The demo OTP code, used only to verify a family account's
+own phone before a record takeover, is `123456`.
+
+| Portal | Account | Phone |
 |---|---|---|
-| Family (Rina) | 01700000001 | 123456 |
-| Family (Karim) | 01700000002 | 123456 |
-| Clinic, Mugda Ward 7 | 01700000100 | 123456 |
-| Agency, Baitul Safar | 01700000200 | 123456 |
-| Admin | 01700000300 | 123456 |
+| Family | Rina Akter | 01700000001 |
+| Family | Karim (Rina's husband) | 01700000002 |
+| Family | Morsheda Begum (sharing requests waiting) | 01700000010 |
+| Clinic | Mugda Ward 7 care team | 01700000100 |
+| Clinic | Mugda General billing desk | 01700000110 |
+| Clinic | Kamalapur in-charge (pending application) | 01700000120 |
+| Employer | Shapla Knitwear HR | 01700000500 |
+| Agency | Baitul Safar staff | 01700000200 |
+| Admin | super admin | 01700000300 |
+| Admin | verification officer | 01700000301 |
+| Admin | finance officer | 01700000302 |
+| Admin | content reviewer | 01700000303 |

@@ -49,7 +49,7 @@ export type DuplicateCandidate = {
 }
 export type RegisterOut = { status: 'created' | 'claimed' | 'possible_duplicate'; person: PersonOut | null; candidates: DuplicateCandidate[] }
 export type LinkOut = { status: 'already_linked' | 'pending' | 'invited'; message: string }
-export type ConsentOut = { id: string; scope: 'family_share' | 'clinic_share' | 'agency_status' | 'manage' | 'view'; granted_to: string; granted_at: string; withdrawn_at: string | null }
+export type ConsentOut = { id: string; scope: 'family_share' | 'clinic_share' | 'agency_status' | 'employer_status' | 'manage' | 'view'; granted_to: string; granted_at: string; withdrawn_at: string | null; grantee_name?: string | null }
 export type Vaccine = { code: string; name: LocalisedName; min_dose: number; max_dose: number }
 export type ScanRow = {
   vaccine_text: string; vaccine_code: string | null; dose_no: number | null; date: string | null; place: string
@@ -140,3 +140,27 @@ export type CampaignOut = {
 export type CampaignCreated = CampaignOut & { sms_sent: number; queued_for_morning: boolean }
 export type CampaignArea = { area: string; people: number }
 export type CampaignPreview = { eligible: number; reachable: number }
+
+// ---------- organisation rosters (SRS 3.14, FR-ORG-01..09) ----------
+export type Sharing = 'waiting' | 'shared' | 'declined' | 'stopped'
+export type OrgInfo = { id: string; name: string; today: string }
+export type EmployeeRow = {
+  id: string; name: string; staff_no: string | null; department: string | null; phone_masked: string | null; sharing: Sharing; added_at: string
+  tika_id: string | null; status: PersonStatus | null; next: NextDose | null
+}
+export type Department = { name: string; total: number; shared: number; up_to_date: number }
+export type EmployeesOut = { org: OrgInfo; total: number; shared: number; waiting: number; up_to_date: number; need_action: number; departments: Department[]; rows: EmployeeRow[] }
+export type ClientRow = { id: string; name: string; booking_ref: string | null; group_id: string; group_label: string; phone_masked: string | null; sharing: Sharing; added_at: string; tika_id: string | null }
+export type ClientsOut = { total: number; shared: number; waiting: number; rows: ClientRow[] }
+export type PatientRow = {
+  tika_id: string; name: LocalisedName; age_years: number; sex: 'F' | 'M' | 'X'; area: string | null; guardian_name: string | null
+  phone_masked: string | null; has_account: boolean; status: PersonStatus; next: NextDose | null
+}
+export type PatientRequest = { id: string; name: string; phone_masked: string | null; sharing: Sharing; added_at: string }
+export type PatientsOut = { clinic: OrgInfo; total: number; rows: PatientRow[]; requests: PatientRequest[] }
+export type PatientCreated = { status: 'created' | 'possible_duplicate'; patient: PatientRow | null; candidates: DuplicateCandidate[] }
+export type ShareChoice = { tika_id: string; name: LocalisedName; is_me: boolean }
+export type ShareRequest = {
+  id: string; org_name: string; org_type: 'clinic' | 'employer' | 'agency'; kind: 'employee' | 'client' | 'patient'; name_given: string
+  group_label: string | null; departs: string | null; created_at: string; choices: ShareChoice[]
+}

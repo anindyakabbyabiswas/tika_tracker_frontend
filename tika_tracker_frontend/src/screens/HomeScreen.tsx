@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { ArrowRight, Bell, Bot, ChevronRight, HeartPulse, MessageCircle, Syringe, AlertTriangle, ScanLine, WifiOff } from 'lucide-react'
 import { Card } from '../components/Shell'
+import { ShareRequests } from '../components/roster/ShareRequests'
 import { FamilyTree } from '../components/FamilyTree'
 import { greeting, statusClass } from '../app/ui'
 import { useApp } from '../app/AppContext'
@@ -30,6 +31,7 @@ export function HomeScreen() {
   return <main className="content family-content">
     {!live && <div className="review-warning offline" role="status"><WifiOff size={16}/> {d.offlineSample}</div>}
     <div className="welcome-row"><div><div className="eyebrow">{fmtLongDay(today, lang).toUpperCase()}</div><h1>{greeting(d.greeting)}, {me.name.split(' ')[0]}</h1><p>{d.homeS.checkIn}</p></div><button className="icon-button" onClick={() => go('alerts')} aria-label={d.homeS.openAlerts}><Bell size={19}/><i className="notification-dot"/></button></div>
+    {live && <ShareRequests/>}
     <div className="home-grid"><div className="main-column"><Card className="family-tree-card"><div className="card-heading"><div><div className="eyebrow">{d.homeS.household}</div><h2>{d.familyTitle}</h2><small className="muted-copy">{d.homeS.tapAnyone}</small></div><button className="link-button" onClick={() => go('family')}>{d.seeAll} <ArrowRight size={14}/></button></div><FamilyTree people={people} onOpen={showProfile} caregiverId={meId}/><div className="tree-legend"><span><i className="dot good"/> {d.status.up_to_date}</span><span><i className="dot today"/> {d.status.due_soon}</span><span><i className="dot soon"/> {d.status.due}</span><span><i className="dot late"/> {d.status.overdue}</span><span className="caregiver-note"><HeartPulse size={12}/> {d.mainCaregiver}</span></div></Card>
       <div className="section-row"><h2>{d.upNext}</h2><button className="link-button" onClick={() => go('alerts')}>{d.homeS.viewAll} <ArrowRight size={14}/></button></div>
       <Card className="upnext-card">

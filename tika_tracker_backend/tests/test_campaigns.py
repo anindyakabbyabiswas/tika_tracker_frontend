@@ -121,7 +121,8 @@ def test_cancel_stops_new_flags(client, fresh_seed):
 
 def test_quiet_hours_flag_now_send_later(client, fresh_seed, monkeypatch):
     from app.config import get_settings
-    h = clock.now(db()).astimezone(clock.DHAKA).hour
+    with db() as s:   # closed at once: an unclosed session would block the next reseed's TRUNCATE
+        h = clock.now(s).astimezone(clock.DHAKA).hour
     monkeypatch.setattr(get_settings(), "reminder_hours", f"{(h + 1) % 24}-{(h + 1) % 24 + 1 if (h + 1) % 24 < 23 else 24}")
     c = client.post("/admin/campaigns", json=mr(), headers=content()).json()
     assert c["queued_for_morning"] is True and c["sms_sent"] == 0 and c["flagged"] >= 2 and c["notified"] == 0
@@ -130,7 +131,8 @@ def test_quiet_hours_flag_now_send_later(client, fresh_seed, monkeypatch):
 def test_notify_after_cancel_sends_nothing(client, fresh_seed, monkeypatch):
     """A cancel that lands while a pass is running: the claim checks the campaign is still live, so nothing goes out."""
     from app.config import get_settings
-    h = clock.now(db()).astimezone(clock.DHAKA).hour
+    with db() as s:   # closed at once: an unclosed session would block the next reseed's TRUNCATE
+        h = clock.now(s).astimezone(clock.DHAKA).hour
     monkeypatch.setattr(get_settings(), "reminder_hours", f"{(h + 1) % 24}-{(h + 1) % 24 + 1 if (h + 1) % 24 < 23 else 24}")
     c = client.post("/admin/campaigns", json=mr(), headers=content()).json()   # flagged, not yet sent (quiet hours)
     assert client.post(f"/admin/campaigns/{c['id']}/cancel", json={"reason": "Stock delayed"}, headers=content()).status_code == 200
