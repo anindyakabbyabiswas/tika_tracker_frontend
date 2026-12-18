@@ -196,6 +196,10 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   the final round. Do not build it. The stage fallbacks (cached AI answers, seeded scan result, on-screen SMS log) stay.
 - Next: end-to-end rehearsal of UC-1 to UC-6, README AI disclosure, a check that every remaining Must in the SRS
   passes, then Should items only.
+- UC-6 rehearsal reset (demo only): `POST /admin/demo/reset-uc6` (super admin, `DEMO_MODE=true`; button on Admin >
+  Overview; `app/services/demo_reset.py`) puts Kamalapur back to pending, removes Mugda General's and Rina's
+  plans/invoices/payments; touches nothing else and is audited. Rehearsal fixes of 19 Dec: OPV dose 0 accepted, dose
+  numbers checked against the rules file, the sample scan card dated from the person's birth.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout

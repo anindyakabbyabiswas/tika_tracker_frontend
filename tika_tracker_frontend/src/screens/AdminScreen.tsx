@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Banknote, Building2, CheckCircle2, FileText, Gift, Hourglass, Megaphone, MessageCircleQuestion, Search, Send, ShieldCheck, WifiOff, X } from 'lucide-react'
+import { Banknote, Building2, CheckCircle2, FileText, Gift, Hourglass, Megaphone, MessageCircleQuestion, RotateCcw, Search, Send, ShieldCheck, WifiOff, X } from 'lucide-react'
 import { Card } from '../components/Shell'
 import { Kpi } from '../app/ui'
 import { useApp } from '../app/AppContext'
@@ -31,7 +31,7 @@ export function AdminScreen() {
     <div className="clinic-top"><div><div className="eyebrow">{s.eyebrow}</div><h1>{s.title}</h1><p>{s.role}: {s.roles[role]}</p></div>
       <label className="acting-as"><span>{s.demoRole}</span><select className="input" value={role} onChange={e => setRole(e.target.value as AdminRole)}>{(Object.keys(SESSION) as AdminRole[]).map(r => <option key={r} value={r}>{s.roles[r]}</option>)}</select></label></div>
     <nav className="filter-chips admin-tabs" aria-label={s.eyebrow}>{tabs.map(x => <button key={x} className={current === x ? 'active' : ''} aria-pressed={current === x} onClick={() => setTab(x)}>{s.tabs[x]}</button>)}</nav>
-    {current === 'overview' && <OverviewTab who={who}/>}
+    {current === 'overview' && <OverviewTab who={who} canReset={role === 'super_admin'}/>}
     {current === 'orgs' && <OrgsTab who={who}/>}
     {current === 'people' && <PeopleTab who={who} canGrant={role === 'super_admin' || role === 'finance_officer'}/>}
     {current === 'plans' && <PlansTab who={who}/>}
@@ -78,10 +78,13 @@ function useAct() {
   return { busy, run }
 }
 
-function OverviewTab({ who }: { who: Session }) {
+function OverviewTab({ who, canReset }: { who: Session; canReset: boolean }) {
   const { d, lang } = useApp()
   const s = d.adminS
   const { data: o, failed, load } = useLoad<AdminOverview>(who, '/admin/overview')
+  const { busy, run } = useAct()
+  const [armed, setArmed] = useState(false)
+  useEffect(() => setArmed(false), [canReset])
   if (failed) return <Failed onRetry={load}/>
   if (!o) return <p className="muted-copy">…</p>
   const orgs = Object.values(o.active_orgs).reduce((a, b) => a + b, 0)
@@ -94,6 +97,11 @@ function OverviewTab({ who }: { who: Session }) {
     <Kpi label={s.kWaiting} value={num(o.payments_waiting, lang)} delta={t(s.kRejected, { n: o.payments_rejected }, lang)} Icon={CheckCircle2} color="red-bg"/>
     <Kpi label={s.kSms} value={num(o.sms_sent_30d, lang)} delta={t(s.kSmsCost, { n: o.sms_cost_30d }, lang)} Icon={Send} color="green-bg"/>
     <Kpi label={s.kHandoffs} value={num(o.open_handoffs, lang)} delta={s.kHandoffsSub} Icon={MessageCircleQuestion} color="blue-bg"/>
+    {canReset && <div className="demo-reset">
+      <button className="btn soft" disabled={busy} onClick={() => armed
+        ? (setArmed(false), run(() => api(who, '/admin/demo/reset-uc6', { method: 'POST' }), s.resetUc6Done, load))
+        : setArmed(true)}><RotateCcw size={15}/> {armed ? s.resetUc6Confirm : s.resetUc6}</button>
+      <small>{s.resetUc6Hint}</small></div>}
   </div>
 }
 

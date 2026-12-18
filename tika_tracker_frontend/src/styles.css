@@ -175,6 +175,7 @@ table{min-width:0}.clinic-table th:nth-child(2),.clinic-table td:nth-child(2),.c
 .invoice-row{display:flex;gap:9px;align-items:flex-start;border-top:1px solid #edf1f4;padding:10px 0;color:#1b6fd1}.invoice-row>svg{flex:none;margin-top:2px}.invoice-row>span:nth-child(2){display:grid;gap:3px;flex:1}.invoice-row b{font-size:12.5px;color:#0a2a4f}.invoice-row small{font-size:11.5px;color:#7c8fa0}
 .privacy-line{display:flex;gap:6px;align-items:flex-start;font-size:11.5px;color:#6f8597;margin:10px 0 0;line-height:1.5}.privacy-line svg{color:#1fa971;flex:none;margin-top:1px}
 .admin-tabs{margin-bottom:15px}.admin-kpis{grid-template-columns:repeat(4,1fr)}
+.demo-reset{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}.demo-reset small{color:#5b6b7f}
 .admin-grid{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.4fr);gap:15px;align-items:start}
 .org-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid #edf1f4;background:#fff;padding:11px 4px}.org-row.active{background:#f4f9ff}.org-row span:first-child{display:grid;gap:3px}.org-row b{font-size:12.5px}.org-row small{font-size:11px;color:#8294a3}.billing-card .filter-chips{margin-bottom:10px}
 .admin-h2{font-size:18px;margin:4px 0 10px}.facts{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:12.5px;margin:0 0 12px}.facts dt{color:#8294a3}.facts dd{margin:0}.doc-button{font-size:12px;padding:9px 12px;margin-bottom:6px}

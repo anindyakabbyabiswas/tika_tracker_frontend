@@ -175,8 +175,8 @@ officer → **Payments** → the row shows "matches invoice" → **Verify**: Mug
 overview shows paying and granted accounts separately. Entering the same draft number again (even as `PO-552901`) is refused; a number the finance officer rejected can be
 submitted again after correcting it.
 
-To repeat the rehearsal without wiping anything else, a finance officer can revoke the grants in **Plans & grants**;
-a full reset of the demo state is `python -m seed.seed` (wipes the shared cloud data: tell the team first). New
+To repeat the rehearsal without wiping anything else, use **Demo: reset UC-6** on the super admin's Overview
+(`POST /admin/demo/reset-uc6`, only when `DEMO_MODE=true`); a full reset of the demo state is `python -m seed.seed` (wipes the shared cloud data: tell the team first). New
 installs that already have data: `python -m seed.seed --orgs-only` adds the plans, admin roles and billing demo rows.
 
 ### Pilgrimage agency portal
@@ -202,8 +202,9 @@ campaign with a reason; a full reset is a re-seed (tell the team first).
 - **Reset clock** after UC-3/UC-5 (it also deletes fast-forwarded messages and doses dated after the real today).
 - UC-1: register the new child under a different name each run, or the duplicate check (correctly) asks
   "Is this the same person?"; answer "No, create a new record".
-- UC-6 does not repeat: Kamalapur stays approved, Rina keeps Family Plus and the bank draft reference is used.
-  A full repeat needs a re-seed (wipes the shared cloud data: tell the team first).
+- UC-6: as **Super admin**, press **Demo: reset UC-6** at the bottom of Admin > Overview (press twice to confirm).
+  Kamalapur goes back to pending, Mugda General has no plan or payment (so "PO 552901" can be used again) and
+  Rina's family is back on the free core. Nothing else changes; the audit log keeps the rehearsal and the reset.
 - UC-4 needs the knowledge base: with no reviewed documents ingested, a vaccine question gets "no reliable
   information" plus the hand-off offer instead of a cited answer (the emergency path works without it).
 - With no AI provider the card scan returns the seeded sample card, dated from the chosen person's birth date

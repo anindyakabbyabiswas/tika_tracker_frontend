@@ -405,6 +405,7 @@
 :root[data-theme="dark"] .invoice-row small{color:hsl(208,16%,68.7%)}
 :root[data-theme="dark"] .privacy-line{color:hsl(207,16%,64.4%)}
 :root[data-theme="dark"] .privacy-line svg{color:hsl(156,69%,55.2%)}
+:root[data-theme="dark"] .demo-reset small{color:hsl(213,17%,55.7%)}
 :root[data-theme="dark"] .org-row{border-top:1px solid hsl(206,24%,24.0%);background:hsl(214,30%,14.5%)}
 :root[data-theme="dark"] .org-row.active{background:hsl(214,36%,9.5%)}
 :root[data-theme="dark"] .org-row small{color:hsl(207,15%,70.5%)}
