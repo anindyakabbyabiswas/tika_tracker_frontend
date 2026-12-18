@@ -186,3 +186,9 @@ table{min-width:0}.clinic-table th:nth-child(2),.clinic-table td:nth-child(2),.c
 .ref-cell{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#0a2a4f}.ok-line{display:block;color:#1e8959;font-size:10.5px;margin-top:3px}.bad-line{display:block;color:#ce5149;font-size:10.5px;margin-top:3px;font-weight:700}
 @media(max-width:900px){.billing-grid,.admin-grid{grid-template-columns:1fr}.admin-kpis{grid-template-columns:repeat(2,1fr)}.acting-as{margin-top:12px}}
 .days-field{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#5d7589}.days-field .input{flex:1}
+
+/* Admin campaigns (FR-NEW-02) */
+.campaign-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin-top:10px}.campaign-form label{display:grid;gap:4px}
+.campaign-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap}
+@media (max-width:720px){.campaign-form{grid-template-columns:1fr}}
+.campaign-form .field-label{margin:0}.campaign-table td small{display:block;font-size:10.5px;color:#9aa7b0;margin-top:4px}

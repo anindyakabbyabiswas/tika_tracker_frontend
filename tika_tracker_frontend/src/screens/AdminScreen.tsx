@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Banknote, Building2, CheckCircle2, FileText, Gift, Hourglass, MessageCircleQuestion, Search, Send, ShieldCheck, WifiOff, X } from 'lucide-react'
+import { Banknote, Building2, CheckCircle2, FileText, Gift, Hourglass, Megaphone, MessageCircleQuestion, Search, Send, ShieldCheck, WifiOff, X } from 'lucide-react'
 import { Card } from '../components/Shell'
 import { Kpi } from '../app/ui'
 import { useApp } from '../app/AppContext'
 import { api, apiBlob, ApiError, type Session } from '../api/client'
-import type { AdminOverview, AdminRole, GrantReason, InvoiceOut, OrgOut, OrgStatus, PayMethod, PaymentRow, PersonFound, PlanCode, PlanOut, SubState, SubscriptionOut } from '../api/types'
+import type { AdminOverview, AdminRole, CampaignArea, CampaignCreated, CampaignOut, CampaignPreview, CampaignStatus, Vaccine, GrantReason, InvoiceOut, OrgOut, OrgStatus, PayMethod, PaymentRow, PersonFound, PlanCode, PlanOut, SubState, SubscriptionOut } from '../api/types'
 import { num, t } from '../i18n'
 import { dateText, PlanBadge, price, stateTag } from './BillingScreen'
 
-type Tab = 'overview' | 'orgs' | 'people' | 'plans' | 'payments'
+type Tab = 'overview' | 'orgs' | 'people' | 'plans' | 'payments' | 'campaigns'
 const SESSION: Record<AdminRole, Session> = { super_admin: 'admin', verification_officer: 'admin_verify', finance_officer: 'admin_finance', content_reviewer: 'admin_content' }
 /** FR-ADM-01: each role sees only its own screens (the API enforces the same split). */
 const TABS: Record<AdminRole, Tab[]> = {
-  super_admin: ['overview', 'orgs', 'people', 'plans', 'payments'], verification_officer: ['overview', 'orgs', 'people'],
-  finance_officer: ['overview', 'people', 'plans', 'payments'], content_reviewer: ['overview'],
+  super_admin: ['overview', 'orgs', 'people', 'plans', 'payments', 'campaigns'], verification_officer: ['overview', 'orgs', 'people'],
+  finance_officer: ['overview', 'people', 'plans', 'payments'], content_reviewer: ['overview', 'campaigns'],
 }
 const ORG_PLAN: Record<OrgOut['type'], PlanCode> = { clinic: 'clinic', employer: 'employer', agency: 'pilgrimage' }
 const REASONS: GrantReason[] = ['pilot', 'demo', 'ngo_sponsor', 'telco_sponsor', 'hardship', 'partner']
@@ -36,6 +36,7 @@ export function AdminScreen() {
     {current === 'people' && <PeopleTab who={who} canGrant={role === 'super_admin' || role === 'finance_officer'}/>}
     {current === 'plans' && <PlansTab who={who}/>}
     {current === 'payments' && <PaymentsTab who={who}/>}
+    {current === 'campaigns' && <CampaignsTab who={who}/>}
   </main>
 }
 
@@ -298,4 +299,84 @@ function MarkPaidDialog({ who, inv, onClose, onDone }: { who: Session; inv: Invo
     <div className="modal-actions"><button className="btn outline" onClick={onClose}>{s.cancel}</button>
       <button className="btn primary" disabled={busy || ref.trim().length < 3} onClick={() => run(() => api(who, `/admin/invoices/${inv.id}/mark-paid`, { method: 'POST', body: JSON.stringify({ method, reference_id: ref.trim(), paid_on: paidOn }) }), s.markPaidDone, onDone)}>{s.markPaid}</button></div>
   </Dialog>
+}
+
+// ---------- campaigns (FR-NEW-02) ----------
+
+const campTag: Record<CampaignStatus, string> = { scheduled: 'soon', running: 'good', ended: '', cancelled: 'late' }
+const toDays = (n: number, unit: 'months' | 'years') => Math.round(unit === 'months' ? n * 30.4375 : n * 365.25)
+const isoDay = (plus: number) => { const x = new Date(); x.setDate(x.getDate() + plus); return x.toLocaleDateString('en-CA') }
+
+function CampaignsTab({ who }: { who: Session }) {
+  const { d, lang, notify } = useApp()
+  const s = d.adminS.camp
+  const list = useLoad<CampaignOut[]>(who, '/admin/campaigns')
+  const areas = useLoad<CampaignArea[]>(who, '/admin/campaigns/areas')
+  const [vaccines, setVaccines] = useState<Vaccine[]>([])
+  useEffect(() => { api<Vaccine[]>(who, '/vaccines').then(setVaccines).catch(() => setVaccines([])) }, [who])
+  const [f, setF] = useState({ title_en: '', title_bn: '', vaccine_code: '', area: '', from: '0', fromUnit: 'months' as 'months' | 'years',
+    to: '5', toUnit: 'years' as 'months' | 'years', sex: '', start_date: isoDay(2), end_date: isoDay(4) })
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF(x => ({ ...x, [k]: e.target.value }))
+  const band = { age_min_days: toDays(Number(f.from) || 0, f.fromUnit), age_max_days: toDays(Number(f.to) || 0, f.toUnit) }
+  const scope = { area: f.area, ...band, sex: f.sex || null, start_date: f.start_date, end_date: f.end_date }
+  const scopeKey = JSON.stringify(scope)
+  const [pv, setPv] = useState<CampaignPreview | null>(null)
+  const seq = useRef(0)
+  useEffect(() => {
+    setPv(null)
+    const n = ++seq.current   // any change makes an answer still on its way stale
+    if (!f.area || !f.start_date || !f.end_date || f.from === '' || f.to === '') return
+    const timer = setTimeout(() => {
+      api<CampaignPreview>(who, '/admin/campaigns/preview', { method: 'POST', body: scopeKey })
+        .then(r => { if (n === seq.current) setPv(r) }).catch(() => {})
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [who, scopeKey, f.area, f.start_date, f.end_date, f.from, f.to])
+  const [busy, setBusy] = useState(false)
+  const [cancelling, setCancelling] = useState<CampaignOut | null>(null)
+  const ready = f.title_en.trim().length >= 3 && f.title_bn.trim().length >= 3 && f.vaccine_code && f.area && band.age_min_days <= band.age_max_days && f.end_date >= f.start_date
+  const create = async () => {
+    setBusy(true)
+    try {
+      const r = await api<CampaignCreated>(who, '/admin/campaigns', { method: 'POST', body: JSON.stringify({ title_en: f.title_en.trim(), title_bn: f.title_bn.trim(), vaccine_code: f.vaccine_code, ...scope }) })
+      notify(r.queued_for_morning ? t(s.createdQueued, { flagged: num(r.flagged, lang) }, lang) : t(s.created, { flagged: num(r.flagged, lang), sms: num(r.sms_sent, lang) }, lang))
+      setF(x => ({ ...x, title_en: '', title_bn: '' }))
+      list.load()
+    } catch (e) { notify(e instanceof ApiError ? e.message : d.adminS.loadFailed) } finally { setBusy(false) }
+  }
+  const cancel = async (c: CampaignOut, reason: string) => {
+    try { await api(who, `/admin/campaigns/${c.id}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }); notify(s.cancelled); setCancelling(null); list.load() }
+    catch (e) { notify(e instanceof ApiError ? e.message : d.adminS.loadFailed) }
+  }
+  const age = (days: number) => days >= 730 ? t(s.yr, { n: num(Math.round(days / 365.25), lang) }, lang) : t(s.mo, { n: num(Math.round(days / 30.4375), lang) }, lang)
+  const unit = (k: 'fromUnit' | 'toUnit') => <select className="input mini" aria-label={k === 'fromUnit' ? s.ageFrom : s.ageTo} value={f[k]} onChange={set(k)}><option value="months">{s.months}</option><option value="years">{s.years}</option></select>
+  return <div className="admin-stack">
+    <Card className="billing-card"><div className="eyebrow"><Megaphone size={13}/> {s.newEyebrow}</div><p className="muted-copy">{s.newHint}</p>
+      <div className="campaign-form">
+        <label><span className="field-label">{s.titleEn}</span><input className="input" maxLength={80} value={f.title_en} onChange={set('title_en')}/></label>
+        <label><span className="field-label">{s.titleBn}</span><input className="input" maxLength={80} lang="bn" value={f.title_bn} onChange={set('title_bn')}/></label>
+        <label><span className="field-label">{s.vaccine}</span><select className="input" value={f.vaccine_code} onChange={set('vaccine_code')}><option value=""/>{vaccines.map(v => <option key={v.code} value={v.code}>{lang === 'bn' ? v.name.bn : v.name.en}</option>)}</select></label>
+        <label><span className="field-label">{s.area}</span><select className="input" value={f.area} onChange={set('area')}><option value=""/>{areas.data?.map(a => <option key={a.area} value={a.area}>{t(s.areaOpt, { area: a.area, n: num(a.people, lang) }, lang)}</option>)}</select></label>
+        <label><span className="field-label">{s.ageFrom}</span><span className="days-field"><input className="input" type="number" min={0} value={f.from} onChange={set('from')}/>{unit('fromUnit')}</span></label>
+        <label><span className="field-label">{s.ageTo}</span><span className="days-field"><input className="input" type="number" min={0} value={f.to} onChange={set('to')}/>{unit('toUnit')}</span></label>
+        <label><span className="field-label">{s.sex}</span><select className="input" value={f.sex} onChange={set('sex')}><option value="">{s.sexAll}</option><option value="F">{s.sexF}</option><option value="M">{s.sexM}</option></select></label>
+        <span/>
+        <label><span className="field-label">{s.start}</span><input className="input" type="date" value={f.start_date} onChange={set('start_date')}/></label>
+        <label><span className="field-label">{s.end}</span><input className="input" type="date" value={f.end_date} onChange={set('end_date')}/></label>
+      </div>
+      <div className="campaign-foot"><span className="muted-copy" role="status">{pv ? t(s.preview, { n: num(pv.eligible, lang), r: num(pv.reachable, lang) }, lang) : s.previewNone}</span>
+        <button className="btn primary" disabled={!ready || busy} onClick={create}><Send size={15}/> {busy ? s.creating : s.create}</button></div></Card>
+    <Card className="billing-card"><div className="eyebrow">{s.listEyebrow}</div>{list.failed && <Failed onRetry={list.load}/>}
+      <div className="table-wrap"><table className="clinic-table campaign-table"><thead><tr><th>{s.cTitle}</th><th>{s.cWho}</th><th>{s.cWhen}</th><th>{s.cStatus}</th><th>{s.cReach}</th><th></th></tr></thead><tbody>
+        {list.data?.length === 0 && <tr><td colSpan={6} className="table-empty">{s.none}</td></tr>}
+        {list.data?.map(c => <tr key={c.id}><td><b>{lang === 'bn' ? c.title.bn : c.title.en}</b><small>{lang === 'bn' ? c.vaccine.bn : c.vaccine.en}</small></td>
+          <td>{c.area}<small>{t(s.band, { from: age(c.age_min_days), to: age(c.age_max_days) }, lang)}{c.sex ? ` · ${c.sex === 'F' ? s.sexF : s.sexM}` : ''}</small></td>
+          <td>{dateText(c.start_date, lang)}<small>{dateText(c.end_date, lang)}</small></td>
+          <td><span className={`status-tag ${campTag[c.status]}`}>{s.status[c.status]}</span>{c.cancel_reason && <small>{c.cancel_reason}</small>}</td>
+          <td>{t(s.reach, { f: num(c.flagged, lang), n: num(c.notified, lang) }, lang)}</td>
+          <td>{(c.status === 'scheduled' || c.status === 'running') && <button className="table-action" onClick={() => setCancelling(c)}>{s.cancel}</button>}</td></tr>)}
+      </tbody></table></div>
+      <div className="clinic-bottom-note"><ShieldCheck size={14}/> {s.privacy}</div></Card>
+    {cancelling && <ReasonDialog title={`${s.cancel} · ${lang === 'bn' ? cancelling.title.bn : cancelling.title.en}`} action={s.cancel} onClose={() => setCancelling(null)} onSubmit={reason => cancel(cancelling, reason)}><p>{s.cancelNote}</p></ReasonDialog>}
+  </div>
 }

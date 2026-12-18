@@ -115,7 +115,8 @@ def run_cycle(db: Session) -> int:
         if not lock.execute(text("select pg_try_advisory_lock(:k)"), {"k": LOCK_ID}).scalar():
             return 0
         try:
-            sent = _cycle(db)
+            from app.services import campaigns   # campaigns imports this module
+            sent = _cycle(db) + campaigns.run_all(db, clock.today(db), clock.now(db))
             if sent:
                 audit(db, "system:reminder-job", f"reminders.cycle:{sent}")  # the job reads schedules, writes messages
             return sent

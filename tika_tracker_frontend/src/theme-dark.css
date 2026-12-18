@@ -417,3 +417,4 @@
 :root[data-theme="dark"] .ok-line{color:hsl(153,64%,48.7%)}
 :root[data-theme="dark"] .bad-line{color:hsl(4,58%,70.7%)}
 :root[data-theme="dark"] .days-field{color:hsl(207,19%,58.1%)}
+:root[data-theme="dark"] .campaign-table td small{color:hsl(205,12%,77.7%)}

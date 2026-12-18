@@ -184,7 +184,15 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   date/product/valid-until and "flu within the yearly interval"; those who did not share are only counted; each row
   audited), `POST .../remind` (SMS to the not-ready pilgrim's alert contacts, once per pilgrim per group per day;
   ready, unshared and other-group ids skipped). Screen `src/screens/AgencyScreen.tsx`; the employer portal stays sample data.
-- Next: campaign creation in admin (FR-NEW-02), PWA.
+- Campaigns (FR-NEW-02) done: admin **Campaigns** tab (content reviewer = the doctor role, and super admin;
+  `app/routers/admin_campaigns.py`): vaccine from the rules file, area (from people's areas), age band, optional sex,
+  dates (start not in the past, at most 90 days); live preview shows counts only (eligible / reachable by SMS), never
+  names. Create flags everyone active in the area whose age is in the band on any campaign day, and sends one Bangla +
+  English SMS per recipient listing everyone they look after ("first" alert recipients, else the record's phone);
+  only in `REMINDER_HOURS`, otherwise at the next morning cycle. The reminder job (`campaigns.run_all`) repeats this
+  each minute for live campaigns, so people registered later are flagged too; people nobody can text stay un-notified.
+  Cancel needs a reason; sent messages stay sent. Create/cancel audited. Code in `app/services/campaigns.py`.
+- Next: PWA / offline (FR-NEW-01).
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout

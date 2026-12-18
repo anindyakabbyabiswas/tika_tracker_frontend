@@ -122,3 +122,14 @@ export type TravellerRow = {
 }
 export type GroupDetail = { group: AgencyGroup; ready: number; not_ready: number; not_shared: number; rows: TravellerRow[] }
 export type TravelNudgeOut = { people: number; sms: number; no_contact: number; skipped: number }
+
+// ---------- Campaigns (FR-NEW-02) ----------
+export type CampaignStatus = 'scheduled' | 'running' | 'ended' | 'cancelled'
+export type CampaignOut = {
+  id: string; vaccine_code: string; vaccine: LocalisedName; title: LocalisedName; area: string; age_min_days: number; age_max_days: number
+  sex: 'F' | 'M' | null; start_date: string; end_date: string; status: CampaignStatus; flagged: number; notified: number
+  created_at: string; cancel_reason: string | null
+}
+export type CampaignCreated = CampaignOut & { sms_sent: number; queued_for_morning: boolean }
+export type CampaignArea = { area: string; people: number }
+export type CampaignPreview = { eligible: number; reachable: number }

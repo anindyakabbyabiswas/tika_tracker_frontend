@@ -188,6 +188,15 @@ lapsed, Hasina and Nurul have no dose. **Remind 4 not ready** sends SMS to each 
 log; a second press the same day sends nothing). **Certificate** on a ready row opens the ACWY proof with the QR. The sample pilgrims have synthetic phones 01700000400–409 (an older
 cloud seed gets them from `python -m seed.seed --orgs-only`, which wipes nothing).
 
+### Campaign alert (FR-NEW-02)
+
+**Admin** → switch role to **Content reviewer (doctor)** → **Campaigns**. Fill in titles in English and Bangla, vaccine
+MR, area Mugda Ward 7, age 9 months to 15 years, dates two to four days ahead: the form shows "N people eligible · N
+can be reached by SMS". **Create and send alerts** flags them and sends one SMS per parent or caregiver (Rina gets one
+SMS naming Rafi and Nusrat); open her **SMS log** in the family app to show it. Outside 08:00–21:00 the SMS wait for the
+morning. The seeded "Polio drops campaign" is picked up by the reminder job once the API runs. Cancel a rehearsal
+campaign with a reason; a full reset is a re-seed (tell the team first).
+
 ### If something fails on stage
 
 | Symptom | Cause / fix |
