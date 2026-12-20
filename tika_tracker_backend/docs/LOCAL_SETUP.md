@@ -198,6 +198,8 @@ list (once a day). A question Ask Tika handed off appears under **Questions for 
 the person who asked. Now press **Reset clock** in the family app: it also removes doses confirmed during the
 fast-forward, so the whole story can run again.
 
+**Stock for the rehearsal.** The dialog suggests the earliest-expiry lot (Verorab, DEMO-VRB-0412, 4 left on the demo database). Each confirmed dose takes one vial, so receive more on **Stock** before a stage run. To give a different vaccine (for example to a new walk-in), use the dialog's **Another vaccine** tab or **Patients → Give vaccine**.
+
 The reminder job runs inside the API every minute (`REMINDER_INTERVAL_SECONDS`, `RUN_SCHEDULER=true`). With `SMS_PROVIDER=log` (default) messages only appear in the SMS log; `twilio` also sends them (trial accounts: verified numbers only).
 
 ### UC-6 on stage (admin approves, grants, verifies a payment)

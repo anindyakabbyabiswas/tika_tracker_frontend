@@ -251,8 +251,9 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   wording ("panel" is never shown to users: they are "portals"), demo guide link only in demo mode
   (`app/useDemoMode.ts`). One opaque scrim for all overlays (`.tika-scrim` / `.modal-backdrop` in
   `theme-dark-overrides.css`), toasts at z-index 100 above dialogs.
-- Planned, not built (20 Dec): vaccine catalogue and vaccination management, SRS 3.15 (FR-VAC, FR-CVM, FR-INV, FR-MYV,
-  FR-APT, FR-NTF, FR-CAT) plus FR-SCH-05 to 10, UC-8. Data model in SRS section 5; open medical points to verify (TCV
+- Still to build (21 Dec): family catalogue browser and price panel, My vaccinations, booking, in-app notifications from the
+  reminder job, catalogue review (FR-CAT), FR-SCH-05 to 10 (needs the reviewed rules file), products per clinic offer (FR-CVM-03),
+  clinic vaccination overview (FR-CVM-06). Full status: SRS 3.15.7. Data model in SRS section 5; open medical points to verify (TCV
   start, HPV programme, OPV-0, PCV timing, licensed brands, rabies regimens) in SRS 12.2. Today's Alerts screen is
   still sample data until FR-NTF-01 lands.
 - Release 2 progress (20 Dec, pushed to Supabase cloud): catalogue + clinic stock/appointment tables
@@ -270,6 +271,9 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   Clinics also give any active catalogue vaccine outside the schedule (dialog 'Another vaccine'; Patients > Give vaccine,
   also opened right after a walk-in registers); shown to families as 'Other vaccines given'. Families stay on the schedule. Catalogue drafts (`include_drafts`)
   are admin-only. Done / not done per requirement: SRS 3.15.7.
+- Release 2, 21 Dec, built and pushed: clinic offers with own prices and history (FR-CVM-01/02, FR-PRC-05/06), clinic stock
+  by lot with expiry, wastage and recall (FR-INV-01 to 04), giving a dose from stock (FR-CVM-05), and giving any catalogue
+  vaccine outside the schedule to an existing or new patient (dialog 'Another vaccine'; Patients > Give vaccine).
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout

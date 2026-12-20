@@ -14,8 +14,11 @@ the UC-1 to UC-6 rehearsal. Open gaps are listed first; fix them in the order of
 | 5 | NFR-PERF-02 (≤ 500 ms median) | Measured from Dhaka against the cloud DB: profile 656 ms, schedule 592 ms, family 504 ms. Requests make only 7–8 queries; the time is round trips to Mumbai | Dev | Turn off `pool_pre_ping` (measured: 541 / 500 / 454 ms); cache the demo-clock setting for a few seconds; drop the repeated permission query on the profile read |
 | 6 | FR-CLN-02 "sortable by days overdue" | The overdue list is sorted most-overdue first but cannot be re-sorted | Dev | Sort toggle on the column header |
 | 7 | SRS 4.4 card field accuracy (30 card photos) | No evaluation set or script | Team decision | Needs 30 synthetic card images with known values; skip unless the judges ask |
+| 8 | SRS 10 backend suite | `tests/test_scan.py::test_opv_birth_dose_zero_is_accepted_but_not_made_up_doses` fails: its hard-coded dose date (2017-08-20) is before Rafi's seeded birth date, so the test is stale, not the code | Dev | Derive the test date from Rafi's date of birth |
 
 ## Not checked yet
+
+- Rehearsal reset: after one UC-5 run and Reset clock, check that Rafi's rabies dose 3 is due again. The reset removes doses dated after the real today, and clinic doses are dated by the demo clock, so this is not yet confirmed on the cloud database.
 
 - NFR-SEC-01 (HTTPS everywhere): the demo runs on `http://localhost`; only the Supabase connection uses TLS.
 - NFR-ACC-01 (WCAG AA contrast, labels, 44 px touch targets): not audited.

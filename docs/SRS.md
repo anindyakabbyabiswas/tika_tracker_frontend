@@ -433,7 +433,7 @@ medical text, Bangladesh class "unknown") for rotavirus, PPSV23, MMR, MMRV, TT, 
 typhoid, varicella, zoster, cholera, JE, MenB, RSV, mpox, rabies immunoglobulin and tetanus immunoglobulin; they
 stay hidden until the content reviewer approves them (FR-VAC-06).
 
-#### 3.15.7 Release 2 build status (20 Dec)
+#### 3.15.7 Release 2 build status (updated 21 Dec)
 
 The 20 Dec brief asked for a pricing database plus complete patient and clinic vaccination screens. Each item maps
 to one requirement above, so nothing is built twice: the patient and clinic screens read the same catalogue,
@@ -608,7 +608,7 @@ Each person is one row that owns their doses; families are links between people,
 | Vaccine_Price_Research | vaccine_code, status, note, checked_on, updated_by | Recorded research result when there is no usable observation (FR-PRC-04) |
 | Clinic_Vaccine_Product | clinic_vaccine_id, product_id | The products a clinic stocks |
 | Stock_Lot | id, clinic_id, product_id, lot_no, manufactured_on, expires_on, supplier, storage_note, status (usable, quarantined, recalled) | Unique (clinic, product, lot_no) |
-| Stock_Txn | id, lot_id, kind (received, reserved, released, administered, wasted, adjusted, recalled), quantity, dose_id, reason, actor, at | Append-only; balances are sums; a check keeps available ≥ 0 |
+| Stock_Txn | id, lot_id, kind (received, reserved, released, administered, wasted, adjusted, recalled), quantity, dose_id, reason, actor, at | Append-only; balances are sums; no negative balance is enforced in code under a row lock (`app/services/stock.py`), not yet by a database check |
 | Clinic_Session | clinic_id, date or weekday, opens, closes, slot_minutes, capacity, vaccine_code (optional) | Vaccination days and slots |
 | Appointment | id, person_id, clinic_id, vaccine_code, slot_start, status (booked, cancelled, attended, no_show), booked_by, cancelled_by, reason | One booking per slot place |
 | Vaccine_Plan | person_id, vaccine_code, status (interested, planned, deferred, declined, contraindicated), set_by, note, updated_at | Unique (person, vaccine); computed statuses are never stored |
@@ -713,11 +713,14 @@ Panels share one look (revamped lightly on 19 Dec with shadcn/ui components them
 | GET | /catalogue/vaccines/{code}, /catalogue/diseases | One vaccine with antigens, products, sources and its series from the rules file / the disease list |
 | GET | /catalogue/vaccines/{code}/clinics | Approved clinics offering it: availability, price, fee, next free slot (FR-MYV-06) |
 | GET, PUT, DELETE | /clinics/{id}/vaccines, /clinics/{id}/vaccines/{code} | The clinic's offer: add or change price, fee, products, availability / stop offering (FR-CVM-01/02) |
+| GET | /clinics/{id}/vaccines/{code}/history | This clinic's own price changes, newest first (FR-PRC-06) |
+| GET | /clinics/{id}/stock, /clinics/{id}/stock/products, /clinics/{id}/stock/give/{vaccine_code} | Balances by lot and vaccine with low-stock and expiry states / brands a delivery can be logged against / lots to give, earliest expiry first (FR-INV-01, FR-CVM-05) |
+| POST | /clinics/{id}/stock/lots, /clinics/{id}/stock/lots/{lot_id}/waste, /clinics/{id}/stock/lots/{lot_id}/recall | Receive a delivery by lot (the same lot again adds to it) / record wastage with a reason / recall a lot with a reason (its remaining doses leave stock) (FR-INV-01 to 03) |
 | POST | /clinics/{id}/vaccine-requests | Ask for a missing catalogue vaccine (FR-CVM-03) |
 | GET, POST | /clinics/{id}/stock/lots, /clinics/{id}/stock/lots/{lot_id}/transactions | Lots with balances / receive, adjust, waste, recall (FR-INV-01/02) |
 | GET, PUT | /clinics/{id}/sessions | Vaccination days, hours and slots (FR-CVM-04) |
 | GET, PATCH | /clinics/{id}/appointments, /clinics/{id}/appointments/{appt_id} | Bookings; attended, no-show, cancel (FR-APT-01, FR-CVM-06) |
-| POST | /doses (extended) | Clinic: optional lot_id (FEFO when omitted and the clinic keeps stock for it), route, site; refuses expired or recalled lots (FR-INV-02/03, FR-CVM-05) |
+| POST | /doses (extended) | Clinic: optional lot_id, route, site. The lot is locked and checked (own clinic, same vaccine, usable, not expired, balance above zero); any active catalogue vaccine outside the schedule, dose 1 to 20; families stay on the schedule (FR-CVM-05, FR-CVM-01). The app suggests the earliest-expiry lot; the server does not pick one |
 | GET, PUT | /persons/{tika_id}/vaccine-plan, /persons/{tika_id}/vaccine-plan/{code} | The plan and its statuses (FR-MYV-02/03) |
 | POST | /persons/{tika_id}/documents | Upload a certificate for a self-reported dose (FR-MYV-05) |
 | GET | /persons/{tika_id}/history.pdf | Download the vaccination history (FR-MYV-07) |
@@ -891,6 +894,8 @@ The build is accepted when all Must requirements pass the checks below and the f
 | API (Release 2) | Catalogue and vaccination management: two clinics offer the same vaccine with the same code but their own price and stock; a family browses the same catalogue and plans a vaccine; the clinic records dose 1 from stock; the family sees it verified with the next dose computed; an in-app reminder is created and still created when SMS fails; an overdue dose is found; self-reported and verified doses are told apart; an expired or recalled lot is refused; another clinic or person cannot read the records; a late dose continues the series instead of restarting it; a new rules version leaves recorded doses unchanged | pytest + httpx | All pass |
 | API (Release 2, built 20 Dec) | Reference prices: the seed keeps all 39 observations unverified, unclassified, availability unknown and ranges intact; every vaccine has a research status; draft prices hidden from families and clinics; `include_drafts` admin-only; only finance, content reviewer and super admin reach pricing admin; a pooled row cannot be verified (API and database check); an attributed row can, and both steps are audited; validation (source, range, pack size, future date); withdrawn rows hidden from families but kept for admins (`tests/test_pricing.py`, 17 tests) | pytest + httpx | All pass |
 | End to end (Release 2, built 20 Dec) | Admin > Vaccine prices: overview and gap filter, pooled rows locked, add + verify + withdraw a single-provider observation, role visibility, no horizontal scroll at 360 px (`e2e/pricing.spec.ts`) | Playwright | All pass |
+| API (Release 2, built 21 Dec) | Clinic offers: own price and fees; a change writes history and an audit entry, an unchanged save writes none; another clinic gets 404 and a family gets 403; reference ranges read-only; a discount above the price is refused. Stock: receive by lot; an expired delivery refused; the list for giving hides expired and recalled lots; a dose takes one vial; a resend takes no second vial; expired, recalled and wrong-vaccine lots refused (409 / 422); wastage and recall audited; no balance below zero. Other vaccines: a clinic records a catalogue vaccine outside the schedule (dose 1 to 20), a family cannot, the SMS names it, the profile lists it (`tests/test_clinic_offers.py`, 11 tests; `tests/test_clinic_stock.py`, 12 tests) | pytest + httpx | All pass |
+| End to end (Release 2, built 21 Dec) | Clinic > Vaccines: own price, history, no horizontal scroll at 360 px; Clinic > Stock and a dose given from the earliest-expiry lot with the stock down by one; a walk-in registered and given a vaccine outside the schedule (`e2e/clinic-vaccines.spec.ts`, `e2e/clinic-stock.spec.ts`). Full browser suite 25 of 25 on 21 Dec | Playwright | All pass |
 | Unit (Release 2) | Rules: every reviewed series, catch-up, maximum age, product-specific and PrEP vs PEP cases; FEFO choice and stock balance never below zero | pytest | 100% of cases pass |
 | End to end (Release 2) | Catalogue browse, plan, booking, clinic stock and dose recording, notifications, at 360 / 768 / 1280 px in light and dark, with loading, empty and error states | Playwright | All pass |
 
@@ -935,11 +940,7 @@ The build runs 11 to 20 December 2026, with a feature freeze on 18 December so t
 5. Notifications: in-app first, then SMS (FR-NTF-02); replace the sample Alerts screen.
 6. Tests from section 10 (Release 2 rows), then a run-through of UC-8.
 
-Progress on 20 Dec: the catalogue, clinic stock and appointment tables, the plan and notification APIs and reference
-prices (FR-PRC-01 to 04, with the Admin > Vaccine prices screen) are built; the full status is in section 3.15.7.
-Next, in order: clinic offers with their own prices (FR-CVM-01/02, FR-PRC-05/06) and the catalogue browser with the
-price panel (FR-MYV-01, FR-PRC-07); stock and administration from stock (FR-INV, FR-CVM-05); My vaccinations and
-booking (FR-MYV, FR-APT); in-app notifications from the reminder job (FR-NTF); catalogue review (FR-CAT).
+Progress on 21 Dec: built are the catalogue, clinic stock, offer and appointment tables; the plan and notification APIs; reference prices with the Admin > Vaccine prices screen (FR-PRC-01 to 04, and the family price API for FR-PRC-07); clinic offers with their own prices and history (FR-CVM-01/02, FR-PRC-05/06); stock by lot with earliest-expiry-first choice, wastage and recall (FR-INV-01 to 04); and giving a dose from stock, including any catalogue vaccine outside the schedule (FR-CVM-05). The full status is in section 3.15.7. Next, in order: the family catalogue browser with the price panel (FR-MYV-01, FR-PRC-07); My vaccinations, plan statuses and recommended vaccines (FR-MYV-02 to 04); booking and find a clinic (FR-APT-01, FR-MYV-06); in-app notifications from the reminder job and the live Alerts screen (FR-NTF); products per clinic offer and the clinic vaccination overview (FR-CVM-03, 06); catalogue review (FR-CAT); and FR-SCH-05 to 10 once a doctor has approved the Bangladesh rules file.
 
 ## 12. Risks, open questions and traceability
 
@@ -985,6 +986,7 @@ The biggest demo risk is a network or API failure on stage; every AI step theref
 - [ ] Release 2: who is the reviewing doctor, and how often are sources re-checked (proposed: every 12 months)?
 - [x] Release 2: are vaccine prices shown to families? Decided 20 Dec: yes, reference prices of approved vaccines with status, source, date and a notice, alongside each clinic's own price (FR-PRC-07)
 - [ ] Release 2: is booking needed at launch or only "find a clinic"?
+- [ ] Release 2: should a clinic-given vaccine outside the schedule (for example typhoid or a travel vaccine) get a next-dose reminder? That needs its dose interval from a doctor-approved catalogue entry (FR-SCH-05 to 10); until then the record shows the doses given with no next date.
 - [ ] Release 2: who re-checks the 39 pooled price observations against one provider each, and how often (proposed: every 3 months, prices change faster than medical facts)?
 
 ### 12.3 Traceability
