@@ -35,6 +35,14 @@ consent-based family links with escalation, Bangla, and basic phones.
 - Organisations (clinics, employers, agencies) see nothing until an admin approves them AND the person consents.
   Adding someone to a roster (employee, client, patient request) only sends a sharing request to that mobile number;
   nothing is shared until the family account accepts it. Employers see status + next due vaccine only, never doses.
+- **One vaccine catalogue** (SRS 3.15, Release 2): a vaccine is one row keyed by its code (the existing `vaccine_code`),
+  read by every panel. Clinics link to it (offer, price, stock); they never create catalogue vaccines. Catalogue facts
+  only from cited official sources (DGHS/EPI first, then WHO, UNICEF, CDC, product information) with dates, shown only
+  after the content reviewer (a doctor) approves them; never written by an LLM or from memory. Schedules stay in the
+  versioned rules files (one per country), never in catalogue tables. The app never prescribes: "recommended" comes only
+  from the national schedule; risk-based vaccines (dengue etc.) say "ask a health professional".
+- Stock changes only through append-only transactions; expired or recalled lots are never administered; FEFO.
+- An in-app notification is written before any SMS is tried; an SMS failure never stops it.
 - Plans can start two ways in the demo: a **manual payment verified by finance** (bank draft, bank transfer/deposit,
   cheque or mobile-wallet send-money, identified by its transaction ID), or a **direct admin grant/upgrade with no
   payment**. An online gateway (SSLCOMMERZ, bKash) comes later.
@@ -113,6 +121,8 @@ Demo is on 21 Dec. Build **only the Must requirements** and get the six demo use
    finance officer verifies it
 Every AI step needs a fallback for stage failures (cached answers, a seeded scan result, an on-screen SMS log).
 Should/Could items (SRS 3.10 to 3.12) only after every Must passes.
+Section 3.15 (vaccine catalogue, clinic stock, personal plan, appointments, in-app notifications) and FR-SCH-05 to 10
+are **Release 2, after the demo**: "Must (R2)" is not a demo Must. Its build order is in SRS section 11.
 
 ## Seed data
 Rina Akter's household (Dhaka): Rina 32 (Td up to date), husband Karim 38 (abroad, gets alerts),
@@ -236,6 +246,10 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   wording ("panel" is never shown to users: they are "portals"), demo guide link only in demo mode
   (`app/useDemoMode.ts`). One opaque scrim for all overlays (`.tika-scrim` / `.modal-backdrop` in
   `theme-dark-overrides.css`), toasts at z-index 100 above dialogs.
+- Planned, not built (20 Dec): vaccine catalogue and vaccination management, SRS 3.15 (FR-VAC, FR-CVM, FR-INV, FR-MYV,
+  FR-APT, FR-NTF, FR-CAT) plus FR-SCH-05 to 10, UC-8. Data model in SRS section 5; open medical points to verify (TCV
+  start, HPV programme, OPV-0, PCV timing, licensed brands, rabies regimens) in SRS 12.2. Today's Alerts screen is
+  still sample data until FR-NTF-01 lands.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout

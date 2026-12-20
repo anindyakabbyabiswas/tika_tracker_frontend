@@ -23,6 +23,10 @@ This document is the single reference for the team, mentors and judges. It state
 - Digital vaccine card with QR code
 - Accounts with phone + password sign-in and five separate panels (Family, Clinic, Employer, Pilgrimage agency, Admin), section 3.13 (added 19 Dec)
 - Organisation rosters: clinics register and manage patients, employers manage employees, agencies manage clients, always with the person's consent, section 3.14 (added 20 Dec)
+- Vaccine catalogue and vaccination management (section 3.15, added 20 Dec, **Release 2: after the 21 Dec demo**): one
+  central, source-backed vaccine catalogue that families, clinics and admins all read; clinics choose the vaccines they
+  offer and manage stock by batch; each person keeps a vaccination plan and a verified dose history; in-app
+  notifications next to SMS
 
 **Added after the competitor review:** campaign alerts and a hand-off from the assistant to a health worker are now Must; six more features are Should or Could (section 3.10). The evidence is in [Tika Tracker — Competitor comparison](https://claude.ai/artifact/Hkez2AQ49T8PH94wKJpT7M).
 
@@ -40,6 +44,14 @@ This document is the single reference for the team, mentors and judges. It state
 | RAG | Retrieval-augmented generation: the assistant retrieves trusted passages, then writes an answer grounded in them |
 | Caregiver | A linked adult allowed to manage another adult's record |
 | CHW | Community health worker |
+| Vaccine catalogue | The one list of vaccines (section 3.15) that every panel reads. A vaccine is entered once and referenced by its code everywhere |
+| Antigen | One disease component of a vaccine; a combination vaccine (for example Pentavalent) lists several antigens |
+| Product | A licensed brand and formulation of a catalogue vaccine (manufacturer, presentation, dose volume) |
+| Country schedule | A versioned rules file of when each vaccine is given in one country (Bangladesh by default); separate from the catalogue |
+| Lot (batch) | One delivery of one product at one clinic, with lot number, expiry date and quantity |
+| FEFO | First expiry, first out: the lot that expires first is used first |
+| PrEP | Pre-exposure prophylaxis: rabies vaccination before any bite, separate from PEP |
+| TCV | Typhoid conjugate vaccine |
 
 ### 1.4 Conventions
 
@@ -56,10 +68,10 @@ Tika Tracker is a family-side companion to VaxEPI: it covers adults and family l
 | Family manager (usually the mother) | Registers the household, scans cards, gets reminders | Low-cost Android or basic phone | Primary |
 | Individual adult | Owns their record, accepts or refuses family links | Smartphone or basic phone | Primary |
 | Caregiver (relative, possibly abroad) | Gets escalation alerts, views linked records | Smartphone | Secondary |
-| Clinic staff | Registers walk-in patients, scans QR, confirms doses, sees overdue lists, manages the clinic's patient list | Desktop or tablet | Primary |
+| Clinic staff | Registers walk-in patients, scans QR, confirms doses, sees overdue lists, manages the clinic's patient list; from Release 2 also chooses the vaccines the clinic offers, keeps stock by lot and takes vaccination appointments (section 3.15) | Desktop or tablet | Primary |
 | Employer HR | Keeps the employee list (add, edit, remove) and sees the vaccine status of employees who agreed to share it | Desktop | Secondary |
 | Hajj/Umrah agency staff | Keeps travel groups and their clients (add, edit, remove) and checks travel readiness for clients who agreed to share it | Desktop | Secondary |
-| Admin | Verifies organisations, grants or sells plans, reviews rules and the knowledge base (sections 3.11, 3.12) | Desktop | Internal |
+| Admin | Verifies organisations, grants or sells plans, reviews rules and the knowledge base (sections 3.11, 3.12); the content reviewer (a doctor) also approves every vaccine catalogue entry and source (section 3.15) | Desktop | Internal |
 
 ### 2.2 Operating environment
 
@@ -75,16 +87,22 @@ Tika Tracker is a family-side companion to VaxEPI: it covers adults and family l
 - Public GitHub repo, deployed demo link, MIT licence
 - Schedules are deterministic rules; the AI never decides who receives which dose
 - Sample data only in the demo; no real patient data
+- Vaccine facts (diseases, ages, doses, intervals, contraindications, side effects, storage) come only from cited official
+  sources and are shown only after a doctor approves them; neither the AI nor a developer writes medical content
+- The app never prescribes: it shows what the national schedule recommends and what a person chose; eligibility,
+  contraindications and risk-based vaccines are decided by a health professional
 
 ### 2.4 Assumptions and dependencies
 
 - A doctor reviews the schedule rules and knowledge base before any real use
+- A doctor (the content reviewer) is available to review the vaccine catalogue and the Bangladesh schedule before Release 2
+- Bangladesh EPI documents from DGHS (and WHO/UNICEF material) can be obtained for each catalogue source
 - An SMS/voice sandbox (for example Twilio trial or a Bangladeshi gateway's test account) is available for the demo
 - An LLM and vision API are reachable during the demo; a cached fallback is prepared if the network fails
 
 ## 3. Functional requirements
 
-The demo needs every Must requirement below; 68 requirements across 12 features, 43 of them Must.
+The demo needs every Must requirement below. 129 requirements across 15 features: 56 are Must for the demo; 43 belong to Release 2 after the demo (section 3.15 and FR-SCH-05 to 10), 33 of them Must (R2).
 
 ### 3.1 Registration and identity
 
@@ -112,9 +130,15 @@ The demo needs every Must requirement below; 68 requirements across 12 features,
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FR-SCH-01 | The system shall compute each person's due doses from age, sex, pregnancy status and doses already given, using a versioned rules file | Must |
-| FR-SCH-02 | Rules shall cover the EPI child schedule, Td for women 15 to 49, HPV for girls, rabies PEP and travel vaccines | Must |
+| FR-SCH-02 | Rules shall cover the EPI child schedule, Td for women 15 to 49, HPV for girls, rabies PEP and travel vaccines. Release 2 extends them to every catalogue vaccine that has a verified Bangladesh or WHO schedule (FR-SCH-05 to 09) | Must |
 | FR-SCH-03 | An admin shall edit rules without code changes; each change is versioned and logged | Should |
 | FR-SCH-04 | Each dose shall carry a status: given, due, due soon, overdue or missed | Must |
+| FR-SCH-05 | Each country schedule shall be its own versioned rules file (Bangladesh by default), with a source, a guideline version and a review status on every series; the catalogue never stores a schedule | Must (R2) |
+| FR-SCH-06 | Rules shall express single-dose and multi-dose series, boosters, minimum ages, minimum intervals, maximum ages, recurring doses, pregnancy windows, and product-specific series (for example conjugate vs polysaccharide meningococcal) | Must (R2) |
+| FR-SCH-07 | A late or missed dose shall continue the series from the doses already given using the series' catch-up rules; a series never restarts unless its rules say so | Must (R2) |
+| FR-SCH-08 | Rabies PrEP and rabies PEP shall be separate series; PEP starts only from a recorded exposure (FR-RAB-01) | Must (R2) |
+| FR-SCH-09 | Every dose and course shall keep the rules version it was planned under; a new rules version changes only what is computed next, never a recorded dose | Must (R2) |
+| FR-SCH-10 | Risk-based, outbreak, limited-availability and product-eligibility vaccines (for example dengue, which depends on age and prior infection) shall never be computed as "recommended"; the app shows "ask a health professional" and only a clinic can record eligibility | Must (R2) |
 
 ### 3.4 Card scanning
 
@@ -274,6 +298,116 @@ a clinic registration runs the same duplicate check as FR-REG-04.
 What each organisation sees after consent: a **clinic** the full record of its registered patients (as before,
 FR-CLN-01/02); an **employer** status and next due vaccine only; an **agency** travel readiness only (FR-REC-02).
 
+### 3.15 Vaccine catalogue and vaccination management (added 20 Dec, Release 2)
+
+**Release:** this section is planned for **Release 2, after the 21 Dec demo** (the feature freeze was 18 Dec).
+"Must (R2)" means required for Release 2, not for the demo. Nothing here changes the six demo use cases.
+
+**One catalogue, three views.** The vaccine catalogue is one set of tables owned by neither clinics nor people. A
+vaccine is entered once, keyed by a stable code (the `vaccine_code` already used by doses and the rules file, for
+example `PENTA`), and every panel reads the same row: the Family panel to browse and plan, the Clinic panel to choose
+what it offers and keep stock, the Admin panel to maintain it. A clinic never creates a vaccine; it links to a
+catalogue vaccine and adds its own price, products and stock. When a vaccine is missing, a clinic asks for it and the
+content reviewer decides.
+
+**What the catalogue holds and what it does not.** The catalogue holds descriptive facts with sources. **When** a dose
+is due stays in the versioned rules file (FR-SCH-01, 05 to 10), because schedules change by country and guideline
+version and must never be edited in place. The catalogue links each vaccine to the series in the current rules file.
+
+**How existing parts are reused.**
+- Doses: the existing Dose table, extended (section 5). Source `clinic` = verified, `scan` and `self_report` =
+  family-reported, plus `import` for future VaxEPI/FHIR records. Clinic doses are still never overwritten (FR-OCR-03).
+- Patients: the clinic's consenting patients (FR-ORG-06). A clinic reads only them.
+- Reminders: the existing reminder job (FR-REM-01 to 04) also writes in-app notifications.
+- Reactions: FR-NEW-05 covers adverse events after a dose.
+- Catalogue changes: FR-ADM-08 (editor drafts, content reviewer approves).
+
+#### 3.15.1 Catalogue content
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-VAC-01 | The catalogue shall store per vaccine: code, official and common names (English and Bangla), generic name, abbreviation, category (routine, childhood, adolescent, adult, maternal, travel, special risk), availability class (FR-VAC-04), antigens and the diseases they prevent, disease descriptions, purpose, how it protects, recommended age groups, route, standard dose and unit, contraindications, precautions, common side effects, serious reactions and warning signs, pregnancy and breastfeeding notes, storage and cold-chain needs, eligibility, country notes, sources, last review date and an active flag | Must (R2) |
+| FR-VAC-02 | Diseases and antigens shall be their own records: one vaccine prevents several diseases, and one disease is prevented by several vaccines. A combination vaccine lists every antigen it contains (Pentavalent: diphtheria, pertussis, tetanus, hepatitis B, Hib) and is one record, not one per disease | Must (R2) |
+| FR-VAC-03 | A vaccine shall have products (brand, manufacturer, formulation and presentation, dose volume, licensed in Bangladesh yes/no/unknown). Equivalent formulations stay under one catalogue vaccine | Must (R2) |
+| FR-VAC-04 | Each vaccine shall carry one Bangladesh availability class: national programme (EPI, government-funded), recommended outside EPI, optional (private), risk-based, travel-specific, outbreak response, limited availability, or not approved / not available in Bangladesh. The app never implies a vaccine is available or appropriate in Bangladesh unless its class says so | Must (R2) |
+| FR-VAC-05 | Every medical statement shall link to a source: organisation (DGHS/EPI, MoHFW, WHO, UNICEF, CDC as supplementary, the product's official information), URL, publication or update date, guideline version, country it applies to, and the date the team last checked it | Must (R2) |
+| FR-VAC-06 | An entry is shown to families and clinics only after the content reviewer approves it; unreviewed entries and fields show "not yet reviewed" and no medical text. Every screen with catalogue text states that it is information, not medical advice | Must (R2) |
+| FR-VAC-07 | Rabies shall have two entries in use: PrEP and PEP, each with its own series and description (FR-SCH-08) | Must (R2) |
+| FR-VAC-08 | Maternal vaccines (Td, Tdap, influenza, COVID-19, RSV where approved) shall state why they are given in pregnancy, the recommended pregnancy period, who is protected (mother, infant or both), and whether they are contraindicated in pregnancy or fine during breastfeeding; they appear in a maternal group separate from childhood vaccines | Should (R2) |
+| FR-VAC-09 | Travel vaccines shall state destination risk, how long before travel, number of doses, intervals, booster need and any international certificate rule (yellow fever, Hajj/Umrah meningococcal ACWY) | Should (R2) |
+| FR-VAC-10 | Catalogue text shall be searchable by name, abbreviation, disease, category and age group, in English and Bangla | Must (R2) |
+
+**Seed list (team reference, 20 Dec).** The first catalogue covers these families. The diseases listed are those the
+team brief names; every entry, its schedule and its Bangladesh class must still be checked against the sources in
+FR-VAC-05 before review, and more licensed products can be added without duplicating equivalent ones.
+
+| Group | Vaccines (diseases prevented) |
+| --- | --- |
+| Routine childhood and national programme | BCG (tuberculosis, especially severe childhood TB); hepatitis B; Pentavalent DTP-HepB-Hib (diphtheria, pertussis, tetanus, hepatitis B, Hib disease); DTP, DTaP and DTwP (diphtheria, tetanus, pertussis); Hib; OPV and IPV/fIPV (poliomyelitis); PCV (pneumococcal disease: pneumonia, meningitis, bloodstream infection); MR (measles, rubella); MMR (measles, mumps, rubella); MMRV (plus varicella); rotavirus (rotavirus gastroenteritis); TCV (typhoid fever); HPV (HPV infection and HPV-related cancers); varicella (chickenpox) |
+| Adolescent and adult | Td (tetanus, diphtheria); Tdap (plus pertussis); hepatitis A; hepatitis B; influenza (seasonal influenza); HPV; MMR; varicella; PCV and PPSV23 (pneumococcal disease); meningococcal ACWY and meningococcal B; recombinant zoster vaccine (shingles and its complications); COVID-19 (severe COVID-19); RSV (RSV disease in eligible groups) |
+| Maternal | Td, Tdap, influenza, COVID-19, RSV maternal vaccination where approved and recommended, other nationally recommended maternal vaccines |
+| Travel and geographic | Yellow fever, cholera, typhoid, hepatitis A, hepatitis B, Japanese encephalitis, rabies PrEP, rabies PEP, meningococcal ACWY, polio booster, tick-borne encephalitis where relevant |
+| Special risk and emerging | Dengue (product-specific eligibility and prior-infection rules, FR-SCH-10), malaria (RTS,S and R21), mpox, Ebola, other WHO-recognised vaccines for special-risk groups |
+
+The current rules file (`schedule.v1.json`, version 2026.12-draft1, every series marked unreviewed) already covers
+BCG, OPV, Pentavalent, PCV, fIPV, MR, Td (women 15 to 49), HPV (girls), rabies PEP, influenza (older adults) and
+meningococcal ACWY for Hajj. Release 2 adds a reviewed Bangladesh schedule file; the points still to verify are listed
+in section 12.2.
+
+#### 3.15.2 Clinic vaccines, stock and sessions
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-CVM-01 | Clinic staff shall browse and search the catalogue (same search as FR-VAC-10) and add a vaccine to the clinic's offer, which links the clinic to the catalogue vaccine; two clinics offering the same vaccine reference the same code | Must (R2) |
+| FR-CVM-02 | For each offered vaccine the clinic sets the products it stocks, availability (available, out of stock, paused), its own price and a separate administration fee; EPI vaccines can be marked free under the national programme. Prices are information only: no payment is taken in the app | Must (R2) |
+| FR-CVM-03 | A clinic asks for a vaccine missing from the catalogue (name, reason, source link); the request goes to the content reviewer's queue. Clinics never add catalogue entries themselves | Should (R2) |
+| FR-INV-01 | Stock shall be kept per lot: product, lot number, manufacture and expiry dates, supplier, storage note, quantity received. Quantities available, reserved and administered come from an append-only transaction list (received, reserved, released, administered, wasted, adjusted with a reason, recalled); a quantity is never overwritten | Must (R2) |
+| FR-INV-02 | Expired or recalled lots shall be blocked from reservation and administration; available stock never goes below zero (checked in the same database transaction) | Must (R2) |
+| FR-INV-03 | Recording a dose from stock shall pick the earliest-expiring usable lot (FEFO) unless staff choose another usable lot, and write one "administered" transaction linked to the dose | Must (R2) |
+| FR-INV-04 | Staff shall get in-app alerts for low stock (threshold per offered vaccine) and lots expiring within 30 days (configurable) | Should (R2) |
+| FR-CVM-04 | The clinic sets vaccination days, opening hours and slots per day (per vaccine optional); families see free slots | Should (R2) |
+| FR-CVM-05 | Recording an administered dose (extends FR-CLN-01) shall store vaccine, product, lot (and so its expiry), dose number, date, route, site where recorded, the staff member who gave it, the clinic, and notes; the dose is verified (source = clinic) and the next due dose is computed at once | Must (R2) |
+| FR-CVM-06 | The clinic sees its patients' vaccination histories, upcoming and overdue doses (FR-CLN-02), today's appointments, cancellations and no-shows | Must (R2) |
+
+#### 3.15.3 My vaccinations (Family panel)
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-MYV-01 | A family user shall browse and search the catalogue (FR-VAC-10), filter by age group and category, and open a vaccine's detail: diseases prevented, why it is given, recommended age and dose schedule from the rules file, side effects, precautions, availability class, clinics offering it, and sources | Must (R2) |
+| FR-MYV-02 | For their own record or one they manage, a user shall add a vaccine to the plan with a status they choose: interested, planned, deferred or declined. Choosing never records a dose | Must (R2) |
+| FR-MYV-03 | The app shall also show statuses it does not let the user set: **recommended** (the rules engine, from the national schedule only), **appointment booked**, **dose given**, **partly complete**, **series complete**, **overdue** (all computed), and **contraindicated** (recorded only by a clinic) | Must (R2) |
+| FR-MYV-04 | The dashboard shall show doses completed, upcoming and overdue, completion per series, a timeline of every dose, the plan, and recommended vaccines | Must (R2) |
+| FR-MYV-05 | "Already vaccinated" adds a self-reported dose (FR-OCR-03), optionally with a certificate photo or PDF; self-reported, card-scanned, imported and clinic-verified doses are labelled differently everywhere, and only a clinic can make a dose verified | Must (R2) |
+| FR-MYV-06 | "Find a clinic" lists approved clinics offering the vaccine with availability (in stock or not, never quantities), price, administration fee and next free slot | Should (R2) |
+| FR-MYV-07 | A user downloads the vaccination history as a PDF (extends FR-REC-01) and, later, as FHIR (FR-NEW-09) | Should (R2) |
+| FR-APT-01 | A user books a free slot at a clinic for a vaccine and a record; the clinic sees it; either side cancels; a booked slot is held once (no double booking); a missed appointment is marked no-show by the clinic. Booking never reserves stock until the clinic confirms on the day | Should (R2) |
+
+#### 3.15.4 Notifications
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-NTF-01 | The system shall keep in-app notifications per account: dose upcoming, dose due, dose overdue, series completed, appointment confirmed or cancelled, vaccine available again at a chosen clinic, sharing requests (FR-ORG-02), and for clinic staff low stock and expiring lots. The Alerts screen and the header count read them (replacing today's sample alerts) | Must (R2) |
+| FR-NTF-02 | An in-app notification shall be written in its own database transaction before any SMS is attempted, so an SMS failure, a sandbox that is not set up, or SMS being off never stops it. Each has a dedupe key, so a repeated job run creates nothing new | Must (R2) |
+| FR-NTF-03 | Reminder timings (days before, on the day, overdue, escalation) follow the existing settings (FR-REM-01 to 04) and can be changed per series in the rules file; a user can mark a notification read | Should (R2) |
+| FR-NTF-04 | Payment never limits safety: notifications for due, overdue and rabies doses are free for every account whatever its plan state | Must (R2) |
+
+#### 3.15.5 Catalogue administration
+
+| ID | Requirement | Priority |
+| --- | --- | --- |
+| FR-CAT-01 | An admin editor shall add and edit vaccines, diseases, antigens, products, sources and the vaccine-to-series link; each change is a draft that the content reviewer (a doctor) approves or returns with a reason (FR-ADM-08) | Must (R2) |
+| FR-CAT-02 | A new Bangladesh schedule version is a new rules file version approved the same way; the previous version stays readable for history (FR-SCH-09) | Must (R2) |
+| FR-CAT-03 | A vaccine or product used by any dose, offer, lot or plan is archived, never deleted; archived entries stay readable in history and disappear from search | Must (R2) |
+| FR-CAT-04 | Every catalogue, source and schedule change is audited with before and after values, editor and reviewer | Must (R2) |
+| FR-CAT-05 | The reviewer works through a queue of drafts, clinic requests (FR-CVM-03) and entries whose sources have passed their re-check date (default 12 months) | Should (R2) |
+
+**Who sees what.** Catalogue entries that the reviewer approved are public to every signed-in panel. Clinic offers,
+prices and stock status are visible to everyone; stock quantities, lots and transactions only to that clinic's staff.
+A person's plan, doses, certificates, appointments and notifications are visible only to the person, accounts that
+manage or view the record (FR-FAM-02/03), and a clinic with `clinic_share` consent. Another clinic's stock or another
+person's record answers 404. All new tables live in the private `tika` schema with RLS enabled and no policies, so only
+the API reaches them, and every read and write of a health record is audited (NFR-SEC-04).
+
 ## 4. AI and RAG subsystem
 
 AI does four bounded jobs: reading cards, catching duplicate people, answering questions from trusted sources, and flagging people likely to miss a dose. It never sets a schedule or gives a diagnosis.
@@ -395,6 +529,29 @@ Each person is one row that owns their doses; families are links between people,
 
 **Entities added for section 3.14 (20 Dec):** Org_Member (id, org_id, kind: employee, client, patient; display_name, ref_no (staff number or booking reference), department, group_id (travel group, clients only), phone_hash, phone_enc, person_id once accepted, status: invited, linked, declined, removed; created_by, linked_at, removed_at). Employees and clients stay on the list after they are linked; for patients the row is only the sharing request, because the clinic's patients are the people registered with it who consented (Person.clinic_id + `clinic_share`). Consent gains the scope `employer_status`. A linked person is on an organisation's list once (unique index). Existing travel-group members were backfilled as linked clients by the migration.
 
+**Entities added for section 3.15 (Release 2, 20 Dec).** Adapted to the existing tables, not duplicated:
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| Vaccine | code (PK, the existing `vaccine_code`), names en/bn, generic name, abbreviation, category, bd_class, route, dose_amount, dose_unit, text fields of FR-VAC-01 (en/bn), status (draft, approved, archived), reviewed_by, reviewed_at, series_ids (links into the rules file) | One row per vaccine; Dose.vaccine_code gains a foreign key to it once every code is present |
+| Disease, Vaccine_Antigen | disease: code, names, description; antigen: vaccine_code, disease_code, antigen name | Many-to-many; combination vaccines list every antigen |
+| Vaccine_Product | id, vaccine_code, brand, manufacturer, formulation, presentation, dose_volume, licensed_bd, status | Several products per vaccine |
+| Source, Vaccine_Source | source: organisation, title, url, published_on, guideline_version, country, checked_on; link: vaccine_code, field group, source_id | Every medical field group cites at least one source |
+| Catalogue_Change | id, entity, entity_id, before, after, status (draft, approved, returned), drafted_by, reviewed_by, reason | Two-person rule (FR-CAT-01); approved changes apply in one transaction |
+| Clinic_Vaccine | clinic_id, vaccine_code, availability, price, admin_fee, epi_free, low_stock_threshold, active | Unique (clinic, vaccine); same code for every clinic |
+| Clinic_Vaccine_Product | clinic_vaccine_id, product_id | The products a clinic stocks |
+| Stock_Lot | id, clinic_id, product_id, lot_no, manufactured_on, expires_on, supplier, storage_note, status (usable, quarantined, recalled) | Unique (clinic, product, lot_no) |
+| Stock_Txn | id, lot_id, kind (received, reserved, released, administered, wasted, adjusted, recalled), quantity, dose_id, reason, actor, at | Append-only; balances are sums; a check keeps available ≥ 0 |
+| Clinic_Session | clinic_id, date or weekday, opens, closes, slot_minutes, capacity, vaccine_code (optional) | Vaccination days and slots |
+| Appointment | id, person_id, clinic_id, vaccine_code, slot_start, status (booked, cancelled, attended, no_show), booked_by, cancelled_by, reason | One booking per slot place |
+| Vaccine_Plan | person_id, vaccine_code, status (interested, planned, deferred, declined, contraindicated), set_by, note, updated_at | Unique (person, vaccine); computed statuses are never stored |
+| Dose additions | clinic_id, product_id, lot_id, route, site, administered_by, rules_version, verification (verified, self_reported, imported), notes, certificate_id | Existing rows keep working; source `clinic` = verified |
+| Vaccine_Document | id, person_id, dose_id (optional), kind (certificate, card), file, uploaded_by | PDF/JPEG/PNG checked by magic bytes, like licence files |
+| Notification | id, account_id, person_id (optional), kind, title en/bn, body en/bn, link, dedupe_key (unique), read_at, created_at | In-app; written before any SMS (FR-NTF-02) |
+
+Country schedules are not tables: they stay versioned rules files (FR-SCH-05), and Course and Dose keep the rules
+version they were planned under.
+
 **Retention:** dose records are kept for life; assistant logs for 12 months; audit logs for 5 years. A person can export all their data or ask for deletion of everything except doses a clinic confirmed, which the clinic keeps under its own record duties.
 
 **Demo data:** one seeded household (Rina's family: 6 people), Mugda Ward 7 with 40 sample patients, Mugda General with 8 patients of its own, Shapla Knitwear with 12 employees (shared, waiting, declined and stopped-sharing cases), Baitul Safar with two travel groups of clients and one waiting request, and a knowledge base of about 25 documents. All names and numbers are synthetic. Each panel has real demo accounts (password `Tika@2026`, only while `DEMO_MODE=true`):
@@ -434,6 +591,12 @@ The web app talks only to the Tika Tracker REST API; the API alone talks to the 
 | Agency clients | Agency staff | Travel groups (create), clients per group (add / edit / remove), sharing state; readiness view for those who share |
 | Sharing requests | Family | On Home: each waiting request with the organisation, what it will see, which record, accept or decline |
 | Vaccine card | All | Printable card with QR |
+| Vaccine catalogue (Release 2) | Family, clinic, admin | One shared browser: search by name or disease, filters (category, age group, availability in Bangladesh), a detail drawer with diseases, why, ages, schedule, side effects, precautions, sources and "not medical advice" |
+| My vaccinations (Release 2) | Family | Completed / upcoming / overdue counts, completion per series, timeline, plan with statuses, recommended vaccines, "already vaccinated" with certificate upload, find a clinic, book, download |
+| Clinic vaccines and stock (Release 2) | Clinic staff | Vaccines offered (price, fee, availability), lots with expiry, receive / adjust / recall, low-stock and expiring alerts, request a missing vaccine |
+| Clinic appointments (Release 2) | Clinic staff | Sessions and slots, today's bookings, attended / no-show / cancel, record the dose from stock |
+| Alerts (live in Release 2) | Every panel | In-app notifications with unread count; today it shows sample alerts |
+| Admin catalogue (Release 2) | Admin editor, content reviewer | Drafts, review queue with before/after, sources, schedule versions, archive |
 
 Panels share one look (revamped lightly on 19 Dec with shadcn/ui components themed to the palette below); each panel has its own header and navigation. Surfaces are opaque in both themes: cards, menus, dialogs, the header and the bottom navigation never let content show through; a dialog dims the page with one dark scrim (the same for shadcn dialogs and the older modals), and messages (toasts) sit above any scrim. Text meets WCAG AA contrast in light and dark, and layouts are checked at 360, 768 and 1280 px. The UI follows the pitch deck's look: navy, blue and green on white, Montserrat for Latin text and Noto Sans Bengali for Bangla, a language switch on every screen.
 
@@ -478,6 +641,21 @@ Panels share one look (revamped lightly on 19 Dec with shadcn/ui components them
 | GET | /admin/campaigns/areas | Areas with people, for the campaign form |
 | POST | /admin/campaigns/preview | How many people a draft campaign would reach (counts only) |
 | POST | /admin/campaigns/{id}/cancel | Stop a campaign (reason required); messages already sent stay sent |
+| GET | /catalogue/vaccines?q=&disease=&category=&age=&bd_class= | Release 2: approved catalogue entries (FR-VAC-10); same for every panel |
+| GET | /catalogue/vaccines/{code}, /catalogue/diseases | One vaccine with antigens, products, sources and its series from the rules file / the disease list |
+| GET | /catalogue/vaccines/{code}/clinics | Approved clinics offering it: availability, price, fee, next free slot (FR-MYV-06) |
+| GET, PUT, DELETE | /clinics/{id}/vaccines, /clinics/{id}/vaccines/{code} | The clinic's offer: add or change price, fee, products, availability / stop offering (FR-CVM-01/02) |
+| POST | /clinics/{id}/vaccine-requests | Ask for a missing catalogue vaccine (FR-CVM-03) |
+| GET, POST | /clinics/{id}/stock/lots, /clinics/{id}/stock/lots/{lot_id}/transactions | Lots with balances / receive, adjust, waste, recall (FR-INV-01/02) |
+| GET, PUT | /clinics/{id}/sessions | Vaccination days, hours and slots (FR-CVM-04) |
+| GET, PATCH | /clinics/{id}/appointments, /clinics/{id}/appointments/{appt_id} | Bookings; attended, no-show, cancel (FR-APT-01, FR-CVM-06) |
+| POST | /doses (extended) | Clinic: optional lot_id (FEFO when omitted and the clinic keeps stock for it), route, site; refuses expired or recalled lots (FR-INV-02/03, FR-CVM-05) |
+| GET, PUT | /persons/{tika_id}/vaccine-plan, /persons/{tika_id}/vaccine-plan/{code} | The plan and its statuses (FR-MYV-02/03) |
+| POST | /persons/{tika_id}/documents | Upload a certificate for a self-reported dose (FR-MYV-05) |
+| GET | /persons/{tika_id}/history.pdf | Download the vaccination history (FR-MYV-07) |
+| POST, DELETE | /appointments, /appointments/{id} | Book a slot / cancel (FR-APT-01) |
+| GET, POST | /notifications, /notifications/{id}/read | In-app notifications of the signed-in account (FR-NTF-01) |
+| GET, POST | /admin/catalogue/changes, /admin/catalogue/changes/{id}/approve, /return | Drafts and review (FR-CAT-01 to 05) |
 
 All endpoints use HTTPS, JSON and token authentication with role checks; OpenAPI docs are generated by FastAPI.
 
@@ -529,6 +707,9 @@ The targets below are for the demo build on a single server; production targets 
 | NFR-MNT-01 | Maintainability | Rules | Vaccine rules editable as versioned JSON without code changes |
 | NFR-MNT-02 | Maintainability | Code | Typed code (TypeScript, Python type hints), automated tests in CI |
 | NFR-SCL-01 | Scalability | Growth path | Stateless API behind a load balancer; reminders through a job queue (Year 3 target: 90,000 people) |
+| NFR-MED-01 | Medical content | Provenance | Every catalogue statement and schedule series cites an official source with dates and is approved by a doctor before it is shown; nothing is generated by AI (Release 2) |
+| NFR-INT-01 | Data integrity | Stock and history | Stock only through append-only transactions in the same database transaction as the dose; no negative stock; recorded doses never change when rules change (Release 2) |
+| NFR-NTF-01 | Reliability | Notifications | An in-app notification exists for every due, overdue and rabies reminder even when SMS fails or is off (Release 2) |
 
 ## 8. Architecture and tech stack
 
@@ -596,6 +777,14 @@ her own record, and HR now sees "up to date" with her next Td date, never her do
 Umrah group the same way. At Mugda General a walk-in patient is registered after the duplicate check, and a second
 attempt with the same NID is refused (FR-ORG-01 to 08).
 
+### UC-8 One vaccine catalogue for families and clinics (added 20 Dec, Release 2, not in the demo)
+
+Mugda General and Mugda Ward 7 both add TCV from the catalogue with their own price and stock. Rina opens the TCV
+entry from the same catalogue, reads why it is given and its sources, adds it to Rafi's plan and books a slot at
+Mugda General. On the day, staff record the dose; the earliest-expiring usable lot is used and its stock drops by
+one. Rafi's history shows a verified dose and the next due date from the rules file, and Rina gets an in-app
+notification even with SMS switched off (FR-VAC, FR-CVM, FR-INV, FR-MYV, FR-APT, FR-NTF, FR-SCH-05 to 10).
+
 ### Demo script order (about 5 minutes)
 
 Each use case is shown in its own panel; open the panels needed side by side (separate windows) and sign each one in from its demo accounts list before the demo starts (FR-ACC-06).
@@ -625,6 +814,9 @@ The build is accepted when all Must requirements pass the checks below and the f
 | End to end | Every demo account signs in; employer, agency and clinic roster flows; family accepts a request; landing page at 360, 768 and 1280 px in light and dark | Playwright (`tika_tracker_frontend/e2e`) against the local stack | All pass; no surface lets content show through |
 | End to end | UC-1 to UC-6 on the demo laptop | Manual run-through by a teammate who did not build it | All six complete in under 7 minutes |
 | Load | 50 concurrent users | Locust | API median under 500 ms |
+| API (Release 2) | Catalogue and vaccination management: two clinics offer the same vaccine with the same code but their own price and stock; a family browses the same catalogue and plans a vaccine; the clinic records dose 1 from stock; the family sees it verified with the next dose computed; an in-app reminder is created and still created when SMS fails; an overdue dose is found; self-reported and verified doses are told apart; an expired or recalled lot is refused; another clinic or person cannot read the records; a late dose continues the series instead of restarting it; a new rules version leaves recorded doses unchanged | pytest + httpx | All pass |
+| Unit (Release 2) | Rules: every reviewed series, catch-up, maximum age, product-specific and PrEP vs PEP cases; FEFO choice and stock balance never below zero | pytest | 100% of cases pass |
+| End to end (Release 2) | Catalogue browse, plan, booking, clinic stock and dose recording, notifications, at 360 / 768 / 1280 px in light and dark, with loading, empty and error states | Playwright | All pass |
 
 **Acceptance checklist before demo day**
 
@@ -633,6 +825,7 @@ The build is accepted when all Must requirements pass the checks below and the f
 - [ ] Evaluation results table filled with real numbers
 - [ ] Stage fallback (cached answers, seeded scan result) tested with the AI providers unreachable
 - [ ] No real personal data anywhere in the repo or database
+- [ ] Release 2 only: every shown catalogue entry and schedule series reviewed by a doctor with its sources
 
 ## 11. Final-round build plan
 
@@ -655,6 +848,17 @@ The build runs 11 to 20 December 2026, with a feature freeze on 18 December so t
 
 **Admin and billing (added 18 Dec):** build only the Must items, about one day: admin roles, verification queue with approve-and-activate, direct grant/upgrade and revoke, the plan catalogue, manual payment with transaction ID (submit, verify, reject) and mark-paid, and the overview counts. Online gateways wait until after the demo (FR-BIL-08). The direct grant is also the stage fallback. Everything else in 3.11 and 3.12 waits until after the demo.
 
+**Vaccine catalogue and vaccination management (section 3.15, Release 2, after 21 Dec):**
+
+1. Sources and review: collect the DGHS/EPI, WHO, UNICEF and product documents; settle the open points in 12.2;
+   the content reviewer approves the Bangladesh schedule file and the catalogue entries.
+2. Data: migrations for the catalogue, clinic offers, stock, plan, appointments, notifications and dose additions;
+   seed only reviewed entries (unreviewed ones stay drafts).
+3. Rules engine: FR-SCH-05 to 10 with unit tests per series.
+4. APIs with permission tests (section 6.2), then the screens (section 6.1).
+5. Notifications: in-app first, then SMS (FR-NTF-02); replace the sample Alerts screen.
+6. Tests from section 10 (Release 2 rows), then a run-through of UC-8.
+
 ## 12. Risks, open questions and traceability
 
 The biggest demo risk is a network or API failure on stage; every AI step therefore has a cached or rule-based fallback.
@@ -673,6 +877,10 @@ The biggest demo risk is a network or API failure on stage; every AI step theref
 | Fake or reused payment reference | Plan activated without money received | Finance verifies every manual payment against the bank or wallet record before activation; method + transaction ID unique; amount must match the invoice |
 | Weak or shared passwords | Account taken over | Length and phone checks, lockout after 5 failures, audit of every failure; the shared demo password is for synthetic demo accounts only; OTP reset and two-factor admin login after the demo (FR-ACC-08/09) |
 | Admin grants left running | Lost revenue, unclear status | Every grant has a reason, an optional end date, reminders and an audit entry (FR-ADM-10, FR-BIL-13) |
+| Wrong or outdated vaccine information | A family or clinic acts on a wrong age, interval or contraindication | Sources with dates on every field group, doctor approval before display, re-check queue, "not medical advice" notice, schedules only from reviewed rules files (NFR-MED-01) |
+| Implying a vaccine is available or advised in Bangladesh | False expectations, unsafe use (for example dengue) | Bangladesh availability class on every entry; risk-based vaccines never "recommended" by the app (FR-VAC-04, FR-SCH-10) |
+| Stock errors or expired doses given | Unsafe dose, wrong counts | Append-only stock transactions, expiry and recall blocks, FEFO, stock and dose written together (NFR-INT-01) |
+| Reminders lost when SMS fails | Missed doses | In-app notification written before SMS, deduplicated (FR-NTF-02) |
 
 ### 12.2 Open questions
 
@@ -685,6 +893,14 @@ The biggest demo risk is a network or API failure on stage; every AI step theref
 - [x] Two-factor admin login for the demo? Decided 18 Dec: deferred; phone OTP plus admin role for now. Changed 19 Dec: phone + password plus admin role (FR-ACC-02)
 - [x] Sign-in for the demo? Decided 19 Dec: phone + password, OTP not required (kept for phone verification before a record takeover); five separate panels with their own sessions; shadcn/ui for a light revamp (section 3.13)
 - [ ] Does the final-round rulebook add any constraint beyond Round 1 (team presence, code freeze time, judging criteria)?
+- [ ] Release 2, to verify against the current DGHS/EPI documents before the Bangladesh schedule file is approved:
+  routine TCV (reported to start in August 2026: confirm the date, age and any catch-up); the current HPV programme
+  (age group, single dose, whether boys are included); whether OPV dose 0 is still given; PCV dose timing;
+  fIPV vs IPV doses; MR ages and catch-up limit; Td for women and any Td for adolescents; which vaccines and
+  brands are licensed by DGDA and available privately (dengue, RSV, zoster, MenB, JE, yellow fever, mpox,
+  malaria); the national rabies PEP and PrEP regimens
+- [ ] Release 2: who is the reviewing doctor, and how often are sources re-checked (proposed: every 12 months)?
+- [ ] Release 2: are vaccine prices shown to families, and is booking needed at launch or only "find a clinic"?
 
 ### 12.3 Traceability
 
@@ -698,3 +914,4 @@ The biggest demo risk is a network or API failure on stage; every AI step theref
 | Accounts and panels | FR-ACC-01 to 06, NFR-SEC-03, NFR-SEC-06 | Sign-up/sign-in/lockout/role-per-panel API tests, apply-then-approve test, Playwright sign-in per panel |
 | UC-7 Organisations manage their people | FR-ORG-01 to 09, FR-REC-02, NFR-SEC-03 | `tests/test_rosters.py`, Playwright `e2e/rosters.spec.ts` |
 | UC-6 Admin approves a clinic, with or without payment | FR-ADM-01 to 03, 07; FR-BIL-01 to 04, 09 to 11, 13 | API permission tests, manual-payment verify/reject and transaction-ID reuse tests, end-to-end run |
+| UC-8 One vaccine catalogue (Release 2) | FR-VAC-01 to 10, FR-CVM-01 to 06, FR-INV-01 to 04, FR-MYV-01 to 07, FR-APT-01, FR-NTF-01 to 04, FR-CAT-01 to 05, FR-SCH-05 to 10, NFR-MED-01, NFR-INT-01, NFR-NTF-01 | Release 2 rows of section 10 |
