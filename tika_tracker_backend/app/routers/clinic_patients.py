@@ -45,7 +45,7 @@ def _rows(db: Session, people: list[Person]) -> list[PatientRowOut]:
 def _patient(db: Session, clinic: Clinic, tika_id: str) -> Person:
     """One of this clinic's consenting patients; anything else is the same 404 (FR-ORG-08)."""
     p = db.scalar(select(Person).where(Person.tika_id == tika_id))
-    if (p is None or p.clinic_id != clinic.id or p.status != "active"
+    if (p is None or p.status != "active"
             or not has_consent(db, p.id, "clinic_share", f"clinic:{clinic.id}")):
         raise HTTPException(404, "Not found")
     return p
@@ -147,7 +147,8 @@ def remove_patient(clinic_id: str, tika_id: str, actor: Actor = Depends(staff), 
     for c in db.scalars(select(Consent).where(Consent.person_id == p.id, Consent.scope == "clinic_share",
                                              Consent.granted_to == f"clinic:{clinic.id}", Consent.withdrawn_at.is_(None))):
         c.withdrawn_at = now
-    p.clinic_id = None
+    if p.clinic_id == clinic.id:   # the home clinic only; other clinics keep their own consent
+        p.clinic_id = None
     for m in db.scalars(select(OrgMember).where(OrgMember.org_id == org.id, OrgMember.kind == "patient",
                                                 OrgMember.person_id == p.id, OrgMember.status == "linked")):
         m.status, m.removed_at = "removed", now

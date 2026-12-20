@@ -44,7 +44,7 @@ export type NewRelation = 'self' | 'child' | 'spouse' | 'parent' | 'sibling' | '
 export type RegisterIn = {
   name_en: string; name_bn: string; dob: string; sex: 'F' | 'M' | 'X'; id_type: 'nid' | 'brn' | 'none'; id_number: string | null
   relation: NewRelation; phone: string | null; consent_family_share: boolean; consent_clinic_share: boolean
-  their_consent: boolean; confirm_new: boolean
+  their_consent: boolean; confirm_new: boolean; clinic_ids?: string[]
 }
 export type DuplicateCandidate = {
   tika_id: string | null; name: LocalisedName; birth_year: number; area: string | null; score: number; reason: 'id' | 'name_dob'; in_my_family: boolean
@@ -225,3 +225,5 @@ export interface VaccineDetail {
 export interface CatalogueList { total: number; vaccines: { code: string; name: LocalisedName; abbreviation: string | null; category: string; bd_class: string; diseases: LocalisedName[] }[] }
 
 export interface PlanItemOut { vaccine_code: string; vaccine: LocalisedName; status: 'interested' | 'planned' | 'deferred' | 'declined' | 'contraindicated'; note: string | null; updated_at: string }
+
+export interface ClinicChoice { id: string; name: string; ward: string; hours: string | null }

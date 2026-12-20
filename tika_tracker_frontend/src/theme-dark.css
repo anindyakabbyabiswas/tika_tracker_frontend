@@ -437,3 +437,5 @@
 :root[data-theme="dark"] .cert-row{border-top:1px solid hsl(206,24%,24.0%)}
 :root[data-theme="dark"] .cert-row small{color:hsl(209,18%,67.3%)}
 :root[data-theme="dark"] .cert-icon{color:hsl(212,77%,62.3%)}
+:root[data-theme="dark"] .clinic-pick small{color:hsl(209,18%,67.3%)}
+:root[data-theme="dark"] .add-clinic{border-top:1px solid hsl(206,24%,24.0%)}

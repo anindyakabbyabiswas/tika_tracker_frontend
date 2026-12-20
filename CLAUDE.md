@@ -189,7 +189,7 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   SMS provider `log` (default) or `twilio` (`app/services/sms.py`). One cycle at a time across processes (Postgres
   advisory lock); each message row is committed before it is sent, so a failure never resends; the cycle is audited.
 - UC-5 clinic done (`app/routers/clinic.py`, all routes `require_org_approved("clinic")`): `GET /clinics/{id}/overdue`
-  (own clinic only, else 404; people registered there AND consenting `clinic_share`; most days overdue first; KPIs;
+  (own clinic only, else 404; everyone who consented (`clinic_share`) to that clinic, since a person may pick and share with several clinics (registration `clinic_ids`, `GET /clinics`, Manage access; no default clinic); most days overdue first; KPIs;
   each row shown audited), `POST /reminders/send` (one overdue nudge per person per day; ids no longer on the
   list are skipped), `GET /clinics/{id}/handoffs`, `POST /handoffs/{id}/answer` (SMS only to the person who asked; 409 when already answered or no phone).
   A clinic `POST /doses` texts the family "dose confirmed". QR holds only the Tika ID: the screen scans it with the

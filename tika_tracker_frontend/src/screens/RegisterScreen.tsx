@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, Baby, ShieldCheck, QrCode, UserRound, UsersRound, X, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Card, PageTitle } from '../components/Shell'
 import { useApp } from '../app/AppContext'
@@ -6,7 +6,7 @@ import { useFamily } from '../app/FamilyData'
 import { initials } from '../app/ui'
 import { api, ApiError, requestOtp, verifyPhone } from '../api/client'
 import { useAuth } from '../app/AuthContext'
-import type { DuplicateCandidate, LinkOut, NewRelation, RegisterIn, RegisterOut } from '../api/types'
+import type { ClinicChoice, DuplicateCandidate, LinkOut, NewRelation, RegisterIn, RegisterOut } from '../api/types'
 import { digits, t } from '../i18n'
 
 type Kind = 'adult' | 'child' | 'none'
@@ -26,6 +26,10 @@ export function RegisterScreen() {
   const [form, setForm] = useState({ nameEn: '', nameBn: '', dob: '', sex: 'F' as 'F' | 'M' | 'X', idNumber: '', phone: '', otp: '' })
   const [shareFamily, setShareFamily] = useState(true)
   const [shareClinic, setShareClinic] = useState(true)
+  const [clinics, setClinics] = useState<ClinicChoice[]>([])
+  const [chosen, setChosen] = useState<string[]>([])
+  useEffect(() => { api<ClinicChoice[]>('family', '/clinics').then(setClinics).catch(() => setClinics([])) }, [])
+  const toggleClinic = (id: string) => setChosen(c => c.includes(id) ? c.filter(x => x !== id) : [...c, id])
   const [theyAgreed, setTheyAgreed] = useState(false)
   const phoneOk = !!me?.phone_verified
   const [busy, setBusy] = useState(false)
@@ -40,7 +44,7 @@ export function RegisterScreen() {
   const body = (confirmNew: boolean): RegisterIn => ({
     name_en: form.nameEn, name_bn: form.nameBn, dob: form.dob, sex: form.sex,
     id_type: kind === 'none' ? 'none' : kind === 'child' ? 'brn' : 'nid', id_number: kind === 'none' ? null : form.idNumber,
-    relation: rel, phone: isSelf || (rel !== 'child' && form.phone) ? form.phone : null, consent_family_share: shareFamily, consent_clinic_share: shareClinic,
+    relation: rel, phone: isSelf || (rel !== 'child' && form.phone) ? form.phone : null, consent_family_share: shareFamily, consent_clinic_share: shareClinic, clinic_ids: chosen,
     their_consent: theyAgreed, confirm_new: confirmNew,
   })
 
@@ -120,7 +124,10 @@ export function RegisterScreen() {
 
       <div className="consent-box"><b>{r.consentTitle}</b>
         <label><input type="checkbox" checked={shareFamily} onChange={e => setShareFamily(e.target.checked)}/> {r.shareFamily}</label>
-        <label><input type="checkbox" checked={shareClinic} onChange={e => setShareClinic(e.target.checked)}/> {r.shareClinic}</label>
+        {clinics.length > 0 && <fieldset className="clinic-pick"><legend>{r.clinicsTitle}</legend>
+          {clinics.map(c => <label key={c.id}><input type="checkbox" checked={chosen.includes(c.id)} onChange={() => toggleClinic(c.id)}/> {c.name} <small>· {c.ward}</small></label>)}
+          <small className="muted-copy">{r.clinicsHint}</small></fieldset>}
+        {chosen.length > 0 && <label><input type="checkbox" checked={shareClinic} onChange={e => setShareClinic(e.target.checked)}/> {r.shareClinic}</label>}
         {kind !== 'child' && rel !== 'self' && rel !== 'child' && <label><input type="checkbox" required checked={theyAgreed} onChange={e => setTheyAgreed(e.target.checked)}/> {r.theyAgreed}</label>}
         <small className="muted-copy">{r.withdraw}</small>
       </div>

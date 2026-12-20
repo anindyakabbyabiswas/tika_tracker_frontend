@@ -5,7 +5,7 @@ import { useApp } from '../app/AppContext'
 import { useFamily } from '../app/FamilyData'
 import { initials } from '../app/ui'
 import { api, ApiError } from '../api/client'
-import type { ConsentOut } from '../api/types'
+import type { ClinicChoice, ConsentOut } from '../api/types'
 import { fmtDate, t } from '../i18n'
 
 /** Privacy and consent (FR-REG-05, FR-FAM-02, NFR-PRV-01): what this person has agreed to share, with whom,
@@ -21,6 +21,9 @@ export function AdultScreen() {
   const years = raw?.members.find(m => m.tika_id === target)?.age_years ?? person.ageYears ?? 99
   const [consents, setConsents] = useState<ConsentOut[] | null>(null)
   const [error, setError] = useState('')
+  const [clinics, setClinics] = useState<ClinicChoice[]>([])
+  const [pick, setPick] = useState('')
+  useEffect(() => { if (live) api<ClinicChoice[]>('family', '/clinics').then(setClinics).catch(() => setClinics([])) }, [live])
 
   const load = useCallback(() => {
     if (!live) return
@@ -53,6 +56,17 @@ export function AdultScreen() {
     } catch (e) { setError(e instanceof ApiError && e.status ? e.message : d.regS.offline) }
   }
 
+  async function addClinic() {
+    if (!pick) return
+    setError('')
+    try {
+      await api('family', '/consents', { method: 'POST', body: JSON.stringify({ tika_id: target, scope: 'clinic_share', granted_to: `clinic:${pick}` }) })
+      notify(a.grantOk); setPick(''); load()
+    } catch (e) { setError(e instanceof ApiError && e.status ? e.message : d.regS.offline) }
+  }
+  const sharedWith = new Set((consents ?? []).filter(c => c.scope === 'clinic_share' && !c.withdrawn_at).map(c => c.granted_to))
+  const otherClinics = clinics.filter(c => !sharedWith.has(`clinic:${c.id}`))
+
   // Show each (scope, granted_to) once: the active row if there is one, else the latest withdrawn row.
   const rows = Object.values((consents ?? []).reduce<Record<string, ConsentOut>>((acc, c) => {
     const k = `${c.scope}|${c.granted_to}`
@@ -71,6 +85,10 @@ export function AdultScreen() {
         return <label className="access-toggle" key={c.id}><span><b>{label(c)}</b><small>{c.withdrawn_at ? t(a.withdrawn, { date: fmtDate(c.withdrawn_at.slice(0, 10), lang) }, lang) : t(a.since, { date: fmtDate(c.granted_at.slice(0, 10), lang) }, lang)}</small></span>
           <input type="checkbox" checked={!c.withdrawn_at} disabled={!!c.withdrawn_at && personScope} onChange={() => toggle(c)} aria-label={label(c)}/></label>
       })}
+      {live && consents && otherClinics.length > 0 && <div className="add-clinic"><label className="field-label" htmlFor="add-clinic">{a.addClinic}</label>
+        <div className="search-row"><select id="add-clinic" className="input" value={pick} onChange={e => setPick(e.target.value)}>
+          <option value="">{a.chooseClinic}</option>{otherClinics.map(c => <option key={c.id} value={c.id}>{c.name} · {c.ward}</option>)}</select>
+          <button className="btn primary" disabled={!pick} onClick={addClinic}>{a.shareBtn}</button></div></div>}
       {error && <div className="review-warning error" role="alert"><AlertTriangle size={16}/> {error}</div>}
     </Card></main>
 }

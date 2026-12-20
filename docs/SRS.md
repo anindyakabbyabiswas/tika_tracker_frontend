@@ -117,6 +117,7 @@ The demo needs every Must requirement below. 136 requirements across 15 features
 | FR-REG-04 | Before creating a person, the system shall run the duplicate check (section 4.2) and ask "Is this the same person?" when a match scores above the threshold | Must |
 | FR-REG-05 | The system shall record consent (what is shared, with whom, timestamp) and let the person withdraw it | Must |
 | FR-REG-06 | The system shall issue a Tika ID and a QR code that encodes only that ID | Must |
+| FR-REG-07 | At registration the person shall choose none, one or several approved clinics (`GET /clinics`, `clinic_ids`); no clinic is assumed. Each chosen clinic gets its own `clinic_share` consent, the first is the home clinic, and a clinic sees exactly the people who consented to it. Sharing with another clinic later is done in Manage access; withdrawing from one clinic leaves the others (added 21 Dec) | Must |
 
 ### 3.2 Family linking
 

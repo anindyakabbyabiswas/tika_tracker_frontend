@@ -208,7 +208,8 @@ def accept(db: Session, actor: Actor, member_id: uuid.UUID, tika_id: str) -> Org
     if m.kind == "client" and db.get(TravelMember, (m.group_id, person.id)) is None:
         db.add(TravelMember(group_id=m.group_id, person_id=person.id))
     if m.kind == "patient":
-        person.clinic_id = org.clinic_id   # registered with the clinic that asked (FR-ORG-02)
+        if person.clinic_id is None:   # the first clinic becomes the home clinic; a second one only adds its consent
+            person.clinic_id = org.clinic_id
     m.person_id, m.status, m.linked_at = person.id, "linked", clock.now(db)
     audit(db, actor.label, f"share_request.accept.{m.kind}", person.tika_id, actor.ip)
     try:

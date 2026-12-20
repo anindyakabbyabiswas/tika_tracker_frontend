@@ -26,7 +26,9 @@ class RegisterIn(RequestModel):
                               description="relation=self: the phone just verified by OTP. Another adult: their own "
                                           "mobile (optional), so they can later take over the record with it and their NID")
     consent_family_share: bool = Field(description="Share this record with linked family members")
-    consent_clinic_share: bool = Field(default=True, description="Let the registering clinic see this record")
+    consent_clinic_share: bool = Field(default=True, description="Let the chosen clinics see this record")
+    clinic_ids: list[str] = Field(default_factory=list, max_length=5,
+                                  description="Approved clinics (GET /clinics) the person goes to; one or several. The first is the home clinic")
     their_consent: bool = Field(default=False, description="For another adult: they agreed, in person, to be managed by you")
     confirm_new: bool = Field(default=False, description="Create even though the duplicate check found a possible match")
 

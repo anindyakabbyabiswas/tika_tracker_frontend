@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from app import clock
 from app.audit import audit
 from app.deps import Actor
-from app.models import Account, Consent, Permission, Person, Relationship
+from app.models import Account, Clinic, Consent, Permission, Person, Relationship
 from app.schemas.registration import RegisterIn
 from app.security import encrypt_phone, hash_identifier, normalise_phone, phone_lookup_hash
 from app.services.nid_registry import phone_registered_to
@@ -188,15 +188,15 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
         db.commit()
         return None, found, mine, False
 
+    chosen = _chosen_clinics(db, body, me)
     p = Person(id=uuid.uuid4(), tika_id=new_tika_id(db), name_en=body.name_en, name_bn=body.name_bn, dob=body.dob,
                sex=body.sex, nid_hash=id_hash if body.id_type == "nid" else None,
                brn_hash=id_hash if body.id_type == "brn" else None, language="bn",
                guardian_name=me.name_en if me is not None and body.relation == "child" else None,
-               area=me.area if me is not None else None, clinic_id=me.clinic_id if me is not None else None)
+               area=me.area if me is not None else None, clinic_id=chosen[0] if chosen else None)
     if body.relation == "self":
         p.phone_hash, p.phone_enc = acc.phone_hash, encrypt_phone(body.phone)
-        p.clinic_id = "mugda-w7"  # demo: everyone registers at the one demo clinic
-        p.area = "Mugda Ward 7"
+        p.area = db.get(Clinic, chosen[0]).ward if chosen else None
     elif body.phone:
         # The adult's own mobile: with their NID it lets them take over this record later (`claimable`).
         p.phone_hash, p.phone_enc = phone_lookup_hash(body.phone), encrypt_phone(body.phone)
@@ -206,8 +206,8 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
     consents: list[tuple[str, str]] = []
     if body.consent_family_share:
         consents.append(("family_share", "linked_family"))
-    if body.consent_clinic_share and p.clinic_id:
-        consents.append(("clinic_share", f"clinic:{p.clinic_id}"))
+    if body.consent_clinic_share:
+        consents += [("clinic_share", f"clinic:{c}") for c in chosen]   # one consent per clinic the person picked
     if body.relation == "self":
         acc.person_id, acc.display_name = p.id, body.name_en
     else:
@@ -223,6 +223,20 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
     audit(db, actor.label, "person.create", p.tika_id, actor.ip)
     commit_or_409(db)
     return p, [], mine, False
+
+
+def _chosen_clinics(db: Session, body, me: Person | None) -> list[str]:
+    """The clinics the person picked (approved ones only, first = home clinic). With no pick, a relative added by a
+    signed-in member inherits that member's home clinic; a person registering themselves gets none: nothing is assumed."""
+    from app.routers.clinic_directory import approved_clinic_ids
+    picked = list(dict.fromkeys(body.clinic_ids))
+    if picked:
+        if not set(picked) <= approved_clinic_ids(db):
+            raise HTTPException(422, "Choose a clinic from the list")
+        return picked
+    if body.relation != "self" and me is not None and me.clinic_id:
+        return [me.clinic_id]
+    return []
 
 
 # ---------- links and invites ----------

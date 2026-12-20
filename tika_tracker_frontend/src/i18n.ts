@@ -76,6 +76,7 @@ const en = {
     none: 'No doses found. Try a clearer photo, or mark the table again.', incomplete: 'Fill in vaccine, dose and date for every row.',
   },
   accessS: {
+    addClinic: 'Share with another clinic', chooseClinic: 'Choose a clinic', shareBtn: 'Share',
     eyebrow: 'PRIVACY & CONSENT', title: 'Who can see this record', subtitle: 'Turn off any line to withdraw consent. It takes effect at once.',
     growing: 'Growing up', turns18: 'Turns 18 in {n} years', at18: 'At 18, they’re in control',
     at18Text: 'Parents’ access ends automatically at 18. They then choose who keeps access.',
@@ -484,7 +485,7 @@ const en = {
     nidPh: 'Enter the NID number', brnPh: 'Enter the 17-digit birth registration number', phone: 'Mobile number',
     otp: 'Demo OTP', otpPh: '6 digit code', getCode: 'Get code', codeSent: 'Demo OTP: {code}', verified: 'Phone verified',
     verify: 'Verify', consentTitle: 'Your record, your choice', shareFamily: 'Share this record with linked family members',
-    shareClinic: 'Let the registering clinic (Mugda Ward 7) see this record', theyAgreed: 'They agreed, in person, that I manage their record',
+    shareClinic: 'Let the clinics I chose see this record', clinicsTitle: 'Which clinics do you go to? (choose one or more, or none)', clinicsHint: 'Only the clinics you tick can see this record. You can add or remove a clinic later in Manage access.', theyAgreed: 'They agreed, in person, that I manage their record',
     withdraw: 'You can withdraw consent anytime under Manage access.', qrNote: 'A health worker can issue a QR card during your clinic visit.',
     cont: 'Continue', saving: 'Checking…', privacy: 'ID numbers are stored only as a one-way code. Only synthetic data in this demo.',
     created: 'Record created. Tika ID {id}', offline: 'Cannot reach the server. Try again when the API is running.',
@@ -576,6 +577,7 @@ const bn: DeepString<Dictionary> = {
     none: 'কোনো ডোজ পাওয়া যায়নি। আরও পরিষ্কার ছবি দিন বা ঘরগুলো আবার চিহ্নিত করুন।', incomplete: 'প্রতিটি সারিতে টিকা, ডোজ ও তারিখ দিন।',
   },
   accessS: {
+    addClinic: 'আরেকটি ক্লিনিকের সাথে শেয়ার করুন', chooseClinic: 'ক্লিনিক বেছে নিন', shareBtn: 'শেয়ার করুন',
     eyebrow: 'গোপনীয়তা ও সম্মতি', title: 'কে এই রেকর্ড দেখতে পারবে', subtitle: 'সম্মতি তুলে নিতে যেকোনো লাইন বন্ধ করুন। সঙ্গে সঙ্গে কার্যকর হবে।',
     growing: 'বড় হচ্ছে', turns18: '{n} বছর পর ১৮ হবে', at18: '১৮ বছরে নিয়ন্ত্রণ তার হাতে',
     at18Text: '১৮ বছর হলে মা-বাবার অ্যাক্সেস নিজে থেকেই শেষ হয়। তখন সে ঠিক করবে কে অ্যাক্সেস রাখবে।',
@@ -984,7 +986,7 @@ const bn: DeepString<Dictionary> = {
     nidPh: 'এনআইডি নম্বর লিখুন', brnPh: '১৭ সংখ্যার জন্ম নিবন্ধন নম্বর লিখুন', phone: 'মোবাইল নম্বর',
     otp: 'ডেমো ওটিপি', otpPh: '৬ সংখ্যার কোড', getCode: 'কোড নিন', codeSent: 'ডেমো ওটিপি: {code}', verified: 'ফোন যাচাই হয়েছে',
     verify: 'যাচাই করুন', consentTitle: 'আপনার রেকর্ড, আপনার সিদ্ধান্ত', shareFamily: 'সংযুক্ত পরিবারের সদস্যদের সঙ্গে এই রেকর্ড শেয়ার করুন',
-    shareClinic: 'নিবন্ধনকারী ক্লিনিক (মুগদা ওয়ার্ড ৭) এই রেকর্ড দেখতে পারবে', theyAgreed: 'তিনি সামনাসামনি সম্মতি দিয়েছেন যে আমি তার রেকর্ড দেখাশোনা করব',
+    shareClinic: 'আমার বেছে নেওয়া ক্লিনিকগুলো এই রেকর্ড দেখতে পারবে', clinicsTitle: 'আপনি কোন কোন ক্লিনিকে যান? (এক বা একাধিক বেছে নিন, বা কিছুই না)', clinicsHint: 'শুধু আপনার টিক দেওয়া ক্লিনিকগুলো এই রেকর্ড দেখতে পারবে। পরে “অ্যাক্সেস পরিচালনা” থেকে ক্লিনিক যোগ বা বাদ দিতে পারবেন।', theyAgreed: 'তিনি সামনাসামনি সম্মতি দিয়েছেন যে আমি তার রেকর্ড দেখাশোনা করব',
     withdraw: '“অ্যাক্সেস পরিচালনা” থেকে যেকোনো সময় সম্মতি তুলে নিতে পারবেন।', qrNote: 'ক্লিনিকে গেলে স্বাস্থ্যকর্মী একটি কিউআর কার্ড দিতে পারবেন।',
     cont: 'এগিয়ে যান', saving: 'যাচাই হচ্ছে…', privacy: 'পরিচয়পত্র নম্বর শুধু একমুখী কোড হিসেবে রাখা হয়। এই ডেমোতে শুধু কাল্পনিক তথ্য।',
     created: 'রেকর্ড তৈরি হয়েছে। টিকা আইডি {id}', offline: 'সার্ভারে পৌঁছানো যাচ্ছে না। এপিআই চালু হলে আবার চেষ্টা করুন।',

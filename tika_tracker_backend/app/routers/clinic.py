@@ -37,11 +37,10 @@ def _my_clinic(db: Session, actor: Actor, clinic_id: str) -> Clinic:
 
 
 def _patients(db: Session, clinic: Clinic) -> list[Person]:
-    """Registered with this clinic AND consented to share with it (one query each, no N+1)."""
+    """Everyone who consented to share with this clinic; a person may share with several clinics (one query, no N+1)."""
     consented = select(Consent.person_id).where(Consent.scope == "clinic_share", Consent.granted_to == f"clinic:{clinic.id}",
                                                 Consent.withdrawn_at.is_(None))
-    return db.scalars(select(Person).where(Person.clinic_id == clinic.id, Person.status == "active",
-                                           Person.id.in_(consented))).all()
+    return db.scalars(select(Person).where(Person.status == "active", Person.id.in_(consented))).all()
 
 
 def _phone(p: Person) -> str | None:

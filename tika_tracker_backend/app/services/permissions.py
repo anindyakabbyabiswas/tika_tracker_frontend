@@ -4,7 +4,7 @@ Rules:
   family  - their own record;
           - a Permission row (owner = the record, viewer = them) that is active and not expired;
           - parent-to-minor rows (source "auto") stop working at 18: the young adult must invite again (FR-FAM-02).
-  clinic  - people registered at that clinic who have an active "clinic_share" consent for it.
+  clinic  - people who have an active "clinic_share" consent for that clinic (a person may share with several clinics).
   agency  - never the full record; agencies only see a vaccination status through the agency endpoints.
   admin   - no access to health records (rules and knowledge base only).
 """
@@ -87,7 +87,7 @@ def access_for(db: Session, actor: Actor, person: Person) -> Access:
             return Access(perm.level)
         return NONE
     if acc.role == "clinic":
-        if org_approved(db, acc) and person.clinic_id == acc.clinic_id and has_consent(db, person.id, "clinic_share", f"clinic:{acc.clinic_id}"):
+        if org_approved(db, acc) and person.status == "active" and has_consent(db, person.id, "clinic_share", f"clinic:{acc.clinic_id}"):
             return Access("clinic")
         return NONE
     return NONE

@@ -232,3 +232,5 @@ table{min-width:0}.clinic-table th:nth-child(2),.clinic-table td:nth-child(2),.c
 .cert-icon{color:#1b6fd1;display:grid}.cert-name{text-align:left;overflow-wrap:anywhere}
 .cert-form{display:grid;gap:6px;margin-top:6px}
 .certificates-card{min-width:0}.cert-row{grid-template-columns:auto minmax(0,1fr) auto}.cert-name{min-width:0;word-break:break-all}.cert-form input[type=file]{max-width:100%;min-width:0}
+.clinic-pick{border:0;padding:0;margin:6px 0;display:grid;gap:6px}.clinic-pick legend{font-weight:700;font-size:12.5px;padding:0;margin-bottom:4px}.clinic-pick small{color:#768b9f}
+.add-clinic{margin-top:14px;border-top:1px solid #edf1f4;padding-top:10px}.add-clinic .search-row select{flex:1;min-width:0}
