@@ -262,7 +262,11 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   unverified; `app/routers/admin_pricing.py`; public `GET /catalogue/vaccines/{code}/prices`; Admin > Vaccine prices tab
   for finance and content reviewer; `tests/test_pricing.py`, `e2e/pricing.spec.ts`). Clinic > Vaccines (FR-CVM-01/02, FR-PRC-05/06): `app/routers/clinic_offers.py`, clinic sets its own
   price/fees per catalogue vaccine, history append-only, reference range read-only; `tests/test_clinic_offers.py`,
-  `e2e/clinic-vaccines.spec.ts`. Cloud migrations pushed and `--orgs-only` seeded on 20 Dec. Catalogue drafts (`include_drafts`)
+  `e2e/clinic-vaccines.spec.ts`. Cloud migrations pushed and `--orgs-only` seeded on 20 Dec.
+  Clinic > Stock + give from stock (FR-INV-01..04, FR-CVM-05): `app/routers/clinic_stock.py`, `app/services/stock.py`
+  (balance = sum of append-only `stock_txn`; FEFO; expired/recalled lots refused with 409); the dashboard confirm dialog
+  sends `lot_id`/route/site with `POST /doses`. Demo lots for Ward 7 in `seed/stock.py` (synthetic lot numbers; one
+  expiring, one expired, flu low). Each stage rehearsal of UC-5 with a lot uses one Verorab vial: reseed or receive more. Catalogue drafts (`include_drafts`)
   are admin-only. Done / not done per requirement: SRS 3.15.7.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 

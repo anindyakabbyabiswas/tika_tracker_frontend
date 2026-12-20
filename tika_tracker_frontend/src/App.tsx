@@ -11,6 +11,7 @@ import { EmployerScreen } from './screens/EmployerScreen'
 import { AgencyClientsScreen } from './screens/AgencyClientsScreen'
 import { ClinicPatientsScreen } from './screens/ClinicPatientsScreen'
 import { ClinicVaccinesScreen } from './screens/ClinicVaccinesScreen'
+import { ClinicStockScreen } from './screens/ClinicStockScreen'
 import { AgencyScreen } from './screens/AgencyScreen'
 import { AppProvider, useApp } from './app/AppContext'
 import { FamilyProvider } from './app/FamilyData'
@@ -78,6 +79,7 @@ function Shell() {
     {screen === 'clinic' && <ClinicScreen/>}
     {screen === 'clinic-patients' && <ClinicPatientsScreen/>}
     {screen === 'clinic-vaccines' && <ClinicVaccinesScreen/>}
+    {screen === 'clinic-stock' && <ClinicStockScreen/>}
     {screen === 'agency-clients' && <AgencyClientsScreen/>}
     {(screen === 'clinic-billing' || screen === 'employer-billing' || screen === 'agency-billing') && isOrgPanel && <BillingScreen key={panel} panel={panel}/>}
     {screen === 'admin' && <AdminScreen/>}

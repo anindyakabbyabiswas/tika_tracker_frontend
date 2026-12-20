@@ -452,8 +452,8 @@ products, offers, stock and doses.
 | Book an appointment | FR-APT-01, FR-CVM-04 | Schema only | Not yet |
 | Download history | FR-MYV-07 | Not yet | Not yet |
 | Clinic offers vaccines from the catalogue | FR-CVM-01, 03 | FR-CVM-01 done: `GET /clinics/{id}/vaccines` (own clinic only); products per offer (FR-CVM-03) not yet | Done: Clinic > Vaccines (search, offered / not offered filter); products not yet |
-| Inventory: lots, FEFO, expiry, recall, low stock | FR-INV-01 to 04 | Schema only | Not yet |
-| Administration from stock, next-dose reminder | FR-CVM-05, FR-INV-03 | Dose columns added; lot selection not yet | Clinic QR confirm exists; lot and product pick not yet |
+| Inventory: lots, FEFO, expiry, recall, low stock | FR-INV-01 to 04 | Done: `/clinics/{id}/stock` (balances from append-only `stock_txn`), receive lot, waste, recall, low-stock and expiry flags; audited | Done: Clinic > Stock (receive delivery, waste, recall, KPIs) |
+| Administration from stock, next-dose reminder | FR-CVM-05, FR-INV-03 | Done: `POST /doses` takes `lot_id`, route, site (clinic only); lot locked and checked (own clinic, same vaccine, usable, not expired, balance > 0); one `administered` txn per dose; resend takes no second vial. Next-dose reminder: existing reminder job | Done: confirm dialog picks the vial (FEFO first, expired/recalled never listed, or 'not from our stock'), route and site |
 | Clinic vaccination overview | FR-CVM-06 | Not yet | Not yet |
 | In-app notifications | FR-NTF-01 to 04 | List and mark-read API, idempotent writer; reminder job not wired yet | Alerts screen still sample data |
 | Catalogue editing and review | FR-CAT-01 to 05 | Change-queue table only | Not yet |

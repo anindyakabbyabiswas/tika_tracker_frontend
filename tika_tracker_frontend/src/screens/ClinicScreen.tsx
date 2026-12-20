@@ -4,8 +4,9 @@ import { clinicRows } from '../data/mock'
 import { Card } from '../components/Shell'
 import { Kpi } from '../app/ui'
 import { useApp } from '../app/AppContext'
+import { useAuth } from '../app/AuthContext'
 import { api, ApiError } from '../api/client'
-import type { ClinicOverview, DosesOut, HandoffAnswerOut, HandoffRow, MeOut, NudgeOut, OverdueRow, ProfileOut } from '../api/types'
+import type { ClinicOverview, DosesOut, GiveLot, HandoffAnswerOut, HandoffRow, MeOut, NudgeOut, OverdueRow, ProfileOut } from '../api/types'
 import { num, t } from '../i18n'
 
 const TIKA_ID = /TT-\d{4}-\d{4}/
@@ -152,7 +153,22 @@ function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?:
   const [pick, setPick] = useState('')
   const [date, setDate] = useState('')
   const [saving, setSaving] = useState(false)
+  const [lots, setLots] = useState<GiveLot[] | null>(null)
+  const [lot, setLot] = useState('')        // '' = not from our stock
+  const [route, setRoute] = useState('')
+  const [site, setSite] = useState('')
+  const clinicId = useAuth().account('clinic')?.clinic_id
   const want = row ? `${row.vaccine_code}|${row.dose_no}` : ''   // a string, so a list reload does not refetch
+  const code = pick.split('|')[0]
+
+  // FR-CVM-05: the lots this clinic may give for the picked vaccine, earliest expiry first; the first is suggested.
+  useEffect(() => {
+    if (!code || !clinicId) return
+    let stop = false
+    setLots(null); setLot('')
+    api<GiveLot[]>('clinic', `/clinics/${clinicId}/stock/give/${code}`).then(r => { if (!stop) { setLots(r); setLot(r[0]?.id ?? '') } }).catch(() => { if (!stop) setLots([]) })
+    return () => { stop = true }
+  }, [code, clinicId])
 
   useEffect(() => {
     let stop = false
@@ -160,7 +176,7 @@ function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?:
       if (stop) return
       setP(r); setDate(r.today)
       const open = r.doses.filter(x => !x.given)
-      const first = (want && open.find(x => `${x.vaccine_code}|${x.dose_no}` === want)) ?? open.find(x => x.status === 'overdue' || x.status === 'due') ?? open[0]
+      const first = (want && open.find(x => `${x.vaccine_code}|${x.dose_no}` === want)) || open.find(x => x.status === 'overdue' || x.status === 'due') || open[0]
       if (first) setPick(`${first.vaccine_code}|${first.dose_no}`)
     }).catch(e => { if (!stop) setErr(e instanceof ApiError && e.status === 404 ? s.cfNotFound : e instanceof ApiError ? e.message : s.offline) })
     return () => { stop = true }
@@ -169,10 +185,10 @@ function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?:
   const open = p ? p.doses.filter(x => !x.given && x.due_date) : []
   const name = p ? (lang === 'bn' ? p.name_bn : p.name_en) : row?.name[lang] ?? tikaId
   const save = async () => {
-    const [code, dose] = pick.split('|')
+    const dose = pick.split('|')[1]
     setSaving(true)
     try {
-      const r = await api<DosesOut>('clinic', '/doses', { method: 'POST', body: JSON.stringify({ tika_id: tikaId, source: 'clinic', doses: [{ vaccine_code: code, dose_no: Number(dose), date }] }) })
+      const r = await api<DosesOut>('clinic', '/doses', { method: 'POST', body: JSON.stringify({ tika_id: tikaId, source: 'clinic', doses: [{ vaccine_code: code, dose_no: Number(dose), date, lot_id: lot || null, route: route || null, site: site || null }] }) })
       notify(r.saved ? t(s.cfDone, { name }, lang) : s.cfKept)
       onDone()
     } catch (e) { setErr(e instanceof ApiError ? e.message : s.offline); setSaving(false) }
@@ -188,6 +204,19 @@ function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?:
       <select id="cf-dose" className="input" value={pick} onChange={e => setPick(e.target.value)}>{open.map(x => <option key={`${x.vaccine_code}|${x.dose_no}`} value={`${x.vaccine_code}|${x.dose_no}`}>{x.vaccine[lang]} · {x.label} · {x.status === 'overdue' ? s.cfOverdue : t(s.cfDue, { date: x.due_date ?? '' }, lang)}</option>)}</select>
       <label className="field-label" htmlFor="cf-date">{s.cfDate}</label>
       <input id="cf-date" className="input" type="date" max={p.today} value={date} onChange={e => setDate(e.target.value)}/>
+      <label className="field-label" htmlFor="cf-lot">{s.cfLot}</label>
+      <select id="cf-lot" className="input" value={lot} disabled={lots === null} onChange={e => setLot(e.target.value)}>
+        {(lots ?? []).map(l => <option key={l.id} value={l.id}>{l.brand} · {l.lot_no} · {t(s.cfLeft, { n: num(l.balance, lang), date: l.expires_on }, lang)}</option>)}
+        <option value="">{s.cfNoStock}</option></select>
+      <small className="muted-copy">{lots && lots.length === 0 ? s.cfNoLots : s.cfLotHint}</small>
+      <div className="grid grid-cols-2 gap-2">
+        <div><label className="field-label" htmlFor="cf-route">{s.cfRoute}</label>
+          <select id="cf-route" className="input" value={route} onChange={e => setRoute(e.target.value)}><option value="">—</option>
+            {(Object.keys(s.routes) as (keyof typeof s.routes)[]).map(k => <option key={k} value={k}>{s.routes[k]}</option>)}</select></div>
+        <div><label className="field-label" htmlFor="cf-site">{s.cfSite}</label>
+          <select id="cf-site" className="input" value={site} onChange={e => setSite(e.target.value)}><option value="">—</option>
+            {(Object.keys(s.sites) as (keyof typeof s.sites)[]).map(k => <option key={k} value={k}>{s.sites[k]}</option>)}</select></div>
+      </div>
     </>}
     <div className="modal-actions"><button className="btn outline" onClick={onClose}>{s.cfCancel}</button>
       <button className="btn primary" disabled={!p || !pick || !date || saving} onClick={save}>{saving ? s.cfSaving : <>{s.cfConfirm} <Check size={15}/></>}</button></div>

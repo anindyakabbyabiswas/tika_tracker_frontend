@@ -1,4 +1,5 @@
 """Card scan (FR-OCR-01..03) and saving doses (POST /doses: scan, self-report or clinic confirmation)."""
+import uuid
 from datetime import date
 from typing import Literal
 
@@ -50,6 +51,10 @@ class DoseIn(RequestModel):
     dose_no: int = Field(ge=0, le=60, description="0 only where the rules file has a dose 0 (OPV birth dose)")
     date: date
     place: str | None = Field(default=None, max_length=80)
+    # Clinic only (FR-CVM-05): the vial given, from the clinic's own stock, and how it was given.
+    lot_id: uuid.UUID | None = None
+    route: Literal["IM", "SC", "ID", "oral", "intranasal"] | None = None
+    site: Literal["left_arm", "right_arm", "left_thigh", "right_thigh", "mouth", "nose"] | None = None
 
 
 class DosesIn(RequestModel):

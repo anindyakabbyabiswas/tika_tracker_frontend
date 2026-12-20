@@ -190,3 +190,10 @@ export interface ClinicOffer { availability: OfferAvailability; price: number | 
 export interface ClinicVaccineRow { code: string; name: LocalisedName; category: string; catalogue_status: string; reference: { status: string; observations: number; verified: number; min: number | null; max: number | null }; offer: ClinicOffer | null }
 export interface ClinicVaccinesOut { clinic_id: string; disclaimer: string; rows: ClinicVaccineRow[] }
 export interface ClinicPriceHistoryOut { rows: { price: number | null; admin_fee: number | null; consultation_fee: number | null; package_price: number | null; discount: number | null; epi_free: boolean; changed_at: string }[] }
+
+// Clinic > Stock (FR-INV-01..04) and giving from stock (FR-CVM-05).
+export type LotState = 'ok' | 'expiring' | 'expired' | 'recalled' | 'quarantined' | 'empty'
+export interface StockLotRow { id: string; vaccine_code: string; vaccine: LocalisedName; brand: string; lot_no: string; expires_on: string; supplier: string | null; status: string; balance: number; state: LotState }
+export interface StockOut { today: string; lots: StockLotRow[]; vaccines: { vaccine_code: string; vaccine: LocalisedName; usable: number; threshold: number; low: boolean }[]; expiring_soon: number; expired_with_stock: number }
+export interface StockProduct { id: string; vaccine_code: string; vaccine: LocalisedName; brand: string }
+export interface GiveLot { id: string; brand: string; lot_no: string; expires_on: string; balance: number }

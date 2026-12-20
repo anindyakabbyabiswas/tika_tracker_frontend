@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionLocal, engine
-from app.routers import (admin, admin_billing, admin_campaigns, admin_demo, admin_pricing, agency, clinic_offers, assistant, auth, billing,
+from app.routers import (admin, admin_billing, admin_campaigns, admin_demo, admin_pricing, agency, clinic_offers, clinic_stock, assistant, auth, billing,
                          catalogue, clinic, clinic_patients, consents, doses, employer, me, notifications, persons,
                          rabies, registration, relationships, reminders, scans, share_requests, vaccine_plan)
 
@@ -107,6 +107,7 @@ app.include_router(vaccine_plan.router)
 app.include_router(notifications.router)
 app.include_router(admin_pricing.router)
 app.include_router(clinic_offers.router)
+app.include_router(clinic_stock.router)
 
 
 @app.get("/health")
