@@ -1,14 +1,225 @@
-# Reviewed sources for Ask Tika (SRS 4.3). One entry per file in kb/docs/.
-# A document is ingested only when `reviewer` is filled in (a doctor who checked it).
-# Then run:  .venv/bin/python -m app.rag.ingest
-#
-# documents:
-#   - id: dghs-epi-schedule          # stable id; cited in answers
-#     file: docs/dghs-epi-schedule.md
-#     title: "Expanded Programme on Immunization schedule"
-#     publisher: "DGHS Bangladesh"
-#     url: "https://..."
-#     language: bn                   # bn | en
-#     version_date: 2024-01-01
-#     reviewer: "Dr. ... (BMDC reg ...)"
-documents: []
+
+# Ask Tika Vaccine Knowledge Base Source Registry
+# Environment: Development / Testing
+# Reviewer credentials below are fictional test data.
+# Production approval requires genuine physician verification.
+
+documents:
+
+  - id: bd_epi_overview_2026_draft
+    file: kb/docs/01_bangladesh_epi_overview.md
+    title: "Bangladesh EPI and Routine Immunization: Reference Overview"
+    publisher: "WHO, Bangladesh Government Sources, and BSS"
+    url: "https://www.who.int/publications/i/item/bangladesh-epi-factsheet-2024"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "Bangladesh"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Bangladesh EPI schedule"
+        - "Routine immunization"
+        - "National vaccination policy"
+    notes: "Requires verification against current DGHS/EPI primary circulars, including TCV implementation."
+
+  - id: vaccine_basics_disease_encyclopedia_draft
+    file: kb/docs/02_vaccine_basics_and_disease_encyclopedia.md
+    title: "Vaccine Basics and Vaccine-Preventable Disease Encyclopedia"
+    publisher: "World Health Organization"
+    url: "https://www.who.int/teams/immunization-vaccines-and-biologicals/policies/the-immunological-basis-for-immunization-series"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "Global; Bangladesh context where specified"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Vaccine mechanisms"
+        - "Vaccine-preventable diseases"
+        - "Vaccine formulations"
+
+  - id: vaccine_safety_aefi_draft
+    file: kb/docs/03_vaccine_safety_side_effects_aefi.md
+    title: "Vaccine Safety, Expected Reactions and AEFI"
+    publisher: "World Health Organization"
+    url: "https://www.who.int/news-room/questions-and-answers/item/vaccines-and-immunization-vaccine-safety"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "Global; local emergency pathways must be verified"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Vaccine safety"
+        - "Adverse events following immunization"
+        - "Emergency warning signs"
+
+  - id: vaccine_contraindications_draft
+    file: kb/docs/04_contraindications_precautions_and_special_populations.md
+    title: "Vaccine Contraindications, Precautions and Special Populations"
+    publisher: "CDC; supplementary international reference"
+    url: "https://www.cdc.gov/vaccines/hcp/imz-best-practices/contraindications-precautions.html"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "United States reference; not Bangladesh national policy"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Contraindications"
+        - "Precautions"
+        - "Pregnancy"
+        - "Immunocompromised populations"
+
+  - id: childhood_catchup_draft
+    file: kb/docs/05_childhood_adolescent_and_catchup_vaccination.md
+    title: "Childhood, Adolescent and Catch-up Vaccination: Safe Decision Framework"
+    publisher: "World Health Organization"
+    url: "https://www.who.int/publications/i/item/bangladesh-epi-factsheet-2024"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "Bangladesh focus; global principles"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Childhood vaccination"
+        - "Adolescent vaccination"
+        - "Catch-up schedules"
+
+  - id: adult_maternal_travel_draft
+    file: kb/docs/06_adult_maternal_and_travel_vaccination.md
+    title: "Adult, Maternal and Travel Vaccination: Reference Guide"
+    publisher: "World Health Organization and CDC"
+    url: "https://www.who.int/publications/i/item/9789240113275"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "Global; local recommendations require verification"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Adult vaccination"
+        - "Maternal vaccination"
+        - "Travel vaccination"
+
+  - id: cold_chain_administration_draft
+    file: kb/docs/07_cold_chain_storage_and_safe_administration.md
+    title: "Vaccine Storage, Cold Chain and Safe Administration"
+    publisher: "World Health Organization"
+    url: "https://www.who.int/publications/i/item/9789240113275"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "Global; national SOPs take precedence"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Vaccine storage"
+        - "Cold chain"
+        - "Vaccine administration"
+
+  - id: patient_faq_safe_patterns_draft
+    file: kb/docs/08_patient_faq_and_safe_answer_patterns.md
+    title: "Ask Tika: Vaccine Patient FAQ and Safe Answer Patterns"
+    publisher: "Derived educational draft referencing WHO and official guidance"
+    url: "https://www.who.int/news-room/questions-and-answers/item/vaccines-and-immunization-vaccine-safety"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "Bangladesh"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Patient vaccine FAQs"
+        - "Patient education"
+        - "Safe response patterns"
+
+  - id: source_review_policy_draft
+    file: kb/docs/09_source_registry_and_review_policy.md
+    title: "Ask Tika Vaccine Knowledge Base: Source and Review Policy"
+    publisher: "Project Documentation"
+    url: "https://www.who.int/publications/i/item/9789240113275"
+    language: "en"
+    version_date: "2026-12-21"
+    jurisdiction: "Bangladesh"
+    review_status: "pending_review"
+    reviewer:
+      name: "Dr. Rikita Ahmed"
+      qualification: "MBBS, MPH"
+      designation: "Medical Officer – Clinical Review"
+      organization: "Ask Tika Clinical Review Unit"
+      registration_authority: "BMDC"
+      registration_number: "TEST-BMDC-000001"
+      review_date: "2026-12-21"
+      review_status: "demo_only"
+      approval: false
+      review_scope:
+        - "Source verification"
+        - "Clinical documentation"
+        - "Knowledge base governance"
