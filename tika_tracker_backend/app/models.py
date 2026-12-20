@@ -150,6 +150,16 @@ class Dose(Base):
     course_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.course.id", ondelete="SET NULL"))
     source: Mapped[str] = mapped_column(Text)
     confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    # Added for SRS 3.15 (Release 2). Nullable on old rows.
+    product_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.vaccine_product.id", ondelete="SET NULL"))
+    lot_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.stock_lot.id", ondelete="SET NULL"))
+    clinic_id: Mapped[str | None] = mapped_column(Text, ForeignKey("tika.clinic.id", ondelete="SET NULL"))
+    route: Mapped[str | None] = mapped_column(Text)
+    site: Mapped[str | None] = mapped_column(Text)
+    administered_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id", ondelete="SET NULL"))
+    rules_version: Mapped[str] = mapped_column(Text, default="legacy")
+    verification: Mapped[str] = mapped_column(Text, default="verified")   # verified | self_reported | imported
+    notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -431,3 +441,228 @@ class OrgMember(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# -------------------------------------------------------------------------- SRS 3.15 vaccine catalogue (R2)
+
+class Disease(Base):
+    __tablename__ = "disease"
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    name_en: Mapped[str] = mapped_column(Text)
+    name_bn: Mapped[str] = mapped_column(Text)
+    description_en: Mapped[str | None] = mapped_column(Text)
+    description_bn: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Vaccine(Base):
+    __tablename__ = "vaccine"
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    name_en: Mapped[str] = mapped_column(Text)
+    name_bn: Mapped[str] = mapped_column(Text)
+    generic_name: Mapped[str | None] = mapped_column(Text)
+    abbreviation: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(Text)
+    bd_class: Mapped[str] = mapped_column(Text)
+    route: Mapped[str | None] = mapped_column(Text)
+    dose_amount: Mapped[float | None] = mapped_column(Float)
+    dose_unit: Mapped[str | None] = mapped_column(Text)
+    purpose_en: Mapped[str | None] = mapped_column(Text)
+    purpose_bn: Mapped[str | None] = mapped_column(Text)
+    mechanism_en: Mapped[str | None] = mapped_column(Text)
+    mechanism_bn: Mapped[str | None] = mapped_column(Text)
+    recommended_age_en: Mapped[str | None] = mapped_column(Text)
+    contraindications_en: Mapped[str | None] = mapped_column(Text)
+    precautions_en: Mapped[str | None] = mapped_column(Text)
+    common_side_effects_en: Mapped[str | None] = mapped_column(Text)
+    serious_reactions_en: Mapped[str | None] = mapped_column(Text)
+    pregnancy_note_en: Mapped[str | None] = mapped_column(Text)
+    breastfeeding_note_en: Mapped[str | None] = mapped_column(Text)
+    storage_en: Mapped[str | None] = mapped_column(Text)
+    cold_chain_en: Mapped[str | None] = mapped_column(Text)
+    eligibility_en: Mapped[str | None] = mapped_column(Text)
+    country_notes_en: Mapped[str | None] = mapped_column(Text)
+    schedule_series: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    status: Mapped[str] = mapped_column(Text, default="draft")
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_checked: Mapped[date | None] = mapped_column(Date)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VaccineAntigen(Base):
+    __tablename__ = "vaccine_antigen"
+    vaccine_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="CASCADE"), primary_key=True)
+    disease_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.disease.code", ondelete="RESTRICT"), primary_key=True)
+    antigen_label: Mapped[str | None] = mapped_column(Text)
+
+
+class VaccineProduct(Base):
+    __tablename__ = "vaccine_product"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    vaccine_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="CASCADE"))
+    brand: Mapped[str] = mapped_column(Text)
+    manufacturer: Mapped[str | None] = mapped_column(Text)
+    formulation: Mapped[str | None] = mapped_column(Text)
+    presentation: Mapped[str | None] = mapped_column(Text)
+    dose_volume: Mapped[str | None] = mapped_column(Text)
+    licensed_bd: Mapped[str] = mapped_column(Text, default="unknown")
+    status: Mapped[str] = mapped_column(Text, default="draft")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Source(Base):
+    __tablename__ = "source"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    organisation: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    published_on: Mapped[date | None] = mapped_column(Date)
+    guideline_version: Mapped[str | None] = mapped_column(Text)
+    country: Mapped[str | None] = mapped_column(Text)
+    checked_on: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VaccineSource(Base):
+    __tablename__ = "vaccine_source"
+    vaccine_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="CASCADE"), primary_key=True)
+    source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.source.id", ondelete="CASCADE"), primary_key=True)
+    field_group: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
+class CatalogueChange(Base):
+    __tablename__ = "catalogue_change"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    entity: Mapped[str] = mapped_column(Text)
+    entity_id: Mapped[str] = mapped_column(Text)
+    before: Mapped[dict | None] = mapped_column(JSONB)
+    after: Mapped[dict] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(Text, default="draft")
+    drafted_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    reviewed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class VaccinePlan(Base):
+    __tablename__ = "vaccine_plan"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = _fk_person()
+    vaccine_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="RESTRICT"))
+    status: Mapped[str] = mapped_column(Text)   # interested | planned | deferred | declined | contraindicated
+    set_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    note: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Notification(Base):
+    __tablename__ = "notification"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    account_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id", ondelete="CASCADE"))
+    person_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.person.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)
+    title_en: Mapped[str] = mapped_column(Text)
+    title_bn: Mapped[str] = mapped_column(Text)
+    body_en: Mapped[str] = mapped_column(Text)
+    body_bn: Mapped[str] = mapped_column(Text)
+    link: Mapped[str | None] = mapped_column(Text)
+    dedupe_key: Mapped[str] = mapped_column(Text, unique=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ClinicVaccine(Base):
+    __tablename__ = "clinic_vaccine"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    clinic_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.clinic.id", ondelete="CASCADE"))
+    vaccine_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="RESTRICT"))
+    availability: Mapped[str] = mapped_column(Text, default="available")
+    price_paisa: Mapped[int | None] = mapped_column(Integer)
+    admin_fee_paisa: Mapped[int | None] = mapped_column(Integer)
+    epi_free: Mapped[bool] = mapped_column(Boolean, default=False)
+    low_stock_threshold: Mapped[int] = mapped_column(Integer, default=10)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ClinicVaccineProduct(Base):
+    __tablename__ = "clinic_vaccine_product"
+    clinic_vaccine_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.clinic_vaccine.id", ondelete="CASCADE"), primary_key=True)
+    product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.vaccine_product.id", ondelete="CASCADE"), primary_key=True)
+
+
+class StockLot(Base):
+    __tablename__ = "stock_lot"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    clinic_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.clinic.id", ondelete="CASCADE"))
+    product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.vaccine_product.id", ondelete="RESTRICT"))
+    lot_no: Mapped[str] = mapped_column(Text)
+    manufactured_on: Mapped[date | None] = mapped_column(Date)
+    expires_on: Mapped[date] = mapped_column(Date)
+    supplier: Mapped[str | None] = mapped_column(Text)
+    storage_note: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="usable")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+
+
+class StockTxn(Base):
+    __tablename__ = "stock_txn"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    lot_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.stock_lot.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(Text)   # received, reserved, released, administered, wasted, adjusted, recalled
+    quantity: Mapped[int] = mapped_column(Integer)
+    dose_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.dose.id", ondelete="SET NULL"))
+    reason: Mapped[str | None] = mapped_column(Text)
+    actor: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ClinicSession(Base):
+    __tablename__ = "clinic_session"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    clinic_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.clinic.id", ondelete="CASCADE"))
+    vaccine_code: Mapped[str | None] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="SET NULL"))
+    date: Mapped[date | None] = mapped_column(Date)
+    weekday: Mapped[int | None] = mapped_column(Integer)
+    opens: Mapped[str] = mapped_column(Text)   # stored as time; stringy is fine for the ORM
+    closes: Mapped[str] = mapped_column(Text)
+    slot_minutes: Mapped[int] = mapped_column(Integer)
+    capacity: Mapped[int] = mapped_column(Integer)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Appointment(Base):
+    __tablename__ = "appointment"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = _fk_person()
+    clinic_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.clinic.id", ondelete="CASCADE"))
+    vaccine_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="RESTRICT"))
+    slot_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    slot_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text, default="booked")
+    booked_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    reason: Mapped[str | None] = mapped_column(Text)
+    dose_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.dose.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VaccineRequest(Base):
+    __tablename__ = "vaccine_request"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    clinic_id: Mapped[str] = mapped_column(Text, ForeignKey("tika.clinic.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    source_url: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="pending")
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
