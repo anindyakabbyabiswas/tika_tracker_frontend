@@ -69,7 +69,8 @@ def save_doses(db: Session, person: Person, doses: list, source: str, confirmed_
                                                 Dose.course_id == cid if cid else Dose.course_id.is_(None)))
         if existing is None:
             db.add(Dose(person_id=person.id, vaccine_code=d.vaccine_code, dose_no=d.dose_no, date=d.date, place=d.place,
-                        source=source, course_id=cid, confirmed_by=confirmed_by))
+                        source=source, course_id=cid, confirmed_by=confirmed_by,
+                        verification="verified" if source == "clinic" else "self_reported"))
             outcome = "saved"
         elif existing.source == "clinic" and source != "clinic":
             outcome = "kept_clinic"  # never overwrite a clinic-confirmed dose
@@ -77,6 +78,7 @@ def save_doses(db: Session, person: Person, doses: list, source: str, confirmed_
             outcome = "unchanged"
         else:
             existing.date, existing.place, existing.source = d.date, d.place, source
+            existing.verification = "verified" if source == "clinic" else "self_reported"
             if confirmed_by is not None:
                 existing.confirmed_by = confirmed_by
             outcome = "updated"

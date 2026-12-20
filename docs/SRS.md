@@ -441,13 +441,13 @@ products, offers, stock and doses.
 
 | Brief item | Requirement | Backend | Frontend |
 | --- | --- | --- | --- |
-| Central vaccine catalogue | FR-VAC-01 to 10 | Done: tables, 39 vaccines as drafts (19 with short facts, 20 name-only), 29 diseases, 6 sources, read API, drafts admin-only | Not yet: catalogue browser and detail (FR-MYV-01) |
+| Central vaccine catalogue | FR-VAC-01 to 10 | Done: tables, 39 vaccines as drafts (19 with short facts, 20 name-only), 29 diseases, 6 sources, read API, drafts admin-only | Done 21 Dec: family browser and detail from Home > Vaccine catalogue (search, category filter, facts, brands, sources; `VaccinesScreen.tsx`, `e2e/vaccines.spec.ts`; only doctor-approved vaccines show). Not yet: the same browser in the clinic and admin panels (FR-MYV-01) |
 | Reference prices with provenance | FR-PRC-01 to 04 | Done: tables, 39 observations, 7 price sources, research status for all 39 vaccines, admin API, audit, tests | Done: Admin > Vaccine prices (overview, gaps, verify, dispute, withdraw, research result, add observation) |
-| Reference prices for families | FR-PRC-07 | Done: `GET /catalogue/vaccines/{code}/prices` | Not yet: price panel on the vaccine detail |
+| Reference prices for families | FR-PRC-07 | Done: `GET /catalogue/vaccines/{code}/prices`; price panel on the family vaccine detail with verification status, source, date and the "not what a clinic charges" notice (21 Dec) | Not yet: clinic's own price beside it on the family view |
 | Clinic prices, fees, discount, history | FR-PRC-05, 06, FR-CVM-02 | Done: `PUT /clinics/{id}/vaccines/{code}`, `GET .../history` (append-only, audited) | Done: Clinic > Vaccines, edit dialog, price history; reference range read-only beside it |
-| Personal plan | FR-MYV-02, 03 | Plan API done; computed statuses not yet | Not yet |
+| Personal plan | FR-MYV-02, 03 | Plan API done; family can set interested, planned, deferred or declined per person from the vaccine detail and remove it (21 Dec) | Not yet: computed statuses (recommended, booked, given) |
 | Patient dashboard, timeline, recommended | FR-MYV-04 | Not yet | Not yet |
-| Mark previous doses, certificate upload | FR-MYV-05 | Self-report via `POST /doses` exists; certificate upload not yet | Scan screen exists; upload not yet |
+| Mark previous doses, certificate upload | FR-MYV-05 | Done 21 Dec: `POST/GET/DELETE /persons/{id}/documents` (PDF/JPEG/PNG by magic bytes, 5 MB, 20 per person, optional link to one dose, audited, other families get 404, clinics view only with consent); a certificate never makes a dose verified; new scanned or self-reported doses are now stored as `self_reported` (they were wrongly defaulting to `verified`). Migration `20261221000000_vaccine_documents.sql`; `tests/test_documents.py`, `e2e/certificates.spec.ts` | Done: Certificates card on the person's profile. Not yet: a dedicated "Already vaccinated" entry in the My vaccinations dashboard |
 | Find a clinic, compare clinic prices | FR-MYV-06 | Not yet | Not yet |
 | Book an appointment | FR-APT-01, FR-CVM-04 | Schema only | Not yet |
 | Download history | FR-MYV-07 | Not yet | Not yet |
@@ -457,7 +457,7 @@ products, offers, stock and doses.
 | Clinic gives any catalogue vaccine (outside the schedule) to an existing or new patient | FR-CVM-05, FR-CVM-01 | Done: clinic `POST /doses` accepts any active catalogue vaccine (dose 1-20, numbered after earlier doses); schedule vaccines keep their dose checks; families stay on the schedule; `GET /persons/{id}` returns `other_doses`; SMS uses the catalogue name. No next-dose reminder for these yet | Done: confirm dialog 'Another vaccine' (clinic's offers first, stock lot, route, site); Patients > Give vaccine on each row and right after a walk-in registers; family profile 'Other vaccines given' |
 | Clinic vaccination overview | FR-CVM-06 | Not yet | Not yet |
 | In-app notifications | FR-NTF-01 to 04 | List and mark-read API, idempotent writer; reminder job not wired yet | Alerts screen still sample data |
-| Catalogue editing and review | FR-CAT-01 to 05 | Change-queue table only | Not yet |
+| Catalogue editing and review | FR-CAT-01 to 05 | Done 21 Dec: Admin > Catalogue review for the content reviewer: list with status counts and re-check dates, facts and sources view, approve (refused without facts and a cited source), return to draft and archive (reason needed), change history with before and after, all audited (`app/routers/admin_catalogue.py`, `tests/test_admin_catalogue.py`, `e2e/catalogue-review.spec.ts`) | Not yet: add and edit vaccines (FR-CAT-01), clinic requests in the queue (FR-CAT-05) |
 | Schedules for every catalogue vaccine | FR-SCH-05 to 10 | Not yet (needs the reviewed Bangladesh rules file) | — |
 
 **Not possible without the team:** verified prices need someone to re-check each brand on one provider's page;
@@ -721,11 +721,12 @@ Panels share one look (revamped lightly on 19 Dec with shadcn/ui components them
 | GET, PATCH | /clinics/{id}/appointments, /clinics/{id}/appointments/{appt_id} | Bookings; attended, no-show, cancel (FR-APT-01, FR-CVM-06) |
 | POST | /doses (extended) | Clinic: optional lot_id, route, site. The lot is locked and checked (own clinic, same vaccine, usable, not expired, balance above zero); any active catalogue vaccine outside the schedule, dose 1 to 20; families stay on the schedule (FR-CVM-05, FR-CVM-01). The app suggests the earliest-expiry lot; the server does not pick one |
 | GET, PUT | /persons/{tika_id}/vaccine-plan, /persons/{tika_id}/vaccine-plan/{code} | The plan and its statuses (FR-MYV-02/03) |
-| POST | /persons/{tika_id}/documents | Upload a certificate for a self-reported dose (FR-MYV-05) |
+| GET, POST, DELETE | /persons/{tika_id}/documents, /documents/{id}, /documents/{id}/file | Built 21 Dec: list, upload (multipart: file, kind, optional vaccine_code + dose_no), view the file, delete (FR-MYV-05) |
 | GET | /persons/{tika_id}/history.pdf | Download the vaccination history (FR-MYV-07) |
 | POST, DELETE | /appointments, /appointments/{id} | Book a slot / cancel (FR-APT-01) |
 | GET, POST | /notifications, /notifications/{id}/read | In-app notifications of the signed-in account (FR-NTF-01) |
 | GET, POST | /admin/catalogue/changes, /admin/catalogue/changes/{id}/approve, /return | Drafts and review (FR-CAT-01 to 05) |
+| GET, POST | /admin/catalogue/vaccines, /vaccines/{code}/history, /approve, /return, /archive | Built 21 Dec: review list, history, approve (needs facts and a source), return and archive with a reason; content reviewer or super admin (FR-CAT-03, 04) |
 | GET | /catalogue/vaccines/{code}/prices | Built 20 Dec: reference price observations of an approved vaccine (drafts: admins only), withdrawn hidden, with research status and notice (FR-PRC-07) |
 | GET | /admin/pricing, /admin/pricing/sources, /admin/pricing/vaccines/{code} | Built 20 Dec: research status and counts for every vaccine / price sources / all observations of one vaccine, withdrawn included (FR-PRC-04) |
 | POST | /admin/pricing/observations | Built 20 Dec: add a single-provider observation (source required, starts unverified) (FR-PRC-01) |

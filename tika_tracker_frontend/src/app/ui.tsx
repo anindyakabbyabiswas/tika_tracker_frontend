@@ -2,9 +2,9 @@ import type { Baby } from 'lucide-react'
 import type { Person } from '../data/mock'
 import { Card } from '../components/Shell'
 
-export type Screen = 'landing' | 'register' | 'home' | 'family' | 'profile-person' | 'rabies' | 'scan' | 'ask' | 'reminders' | 'adult' | 'clinic' | 'digital' | 'alerts' | 'profile' | 'employer' | 'agency' | 'admin'
+export type Screen = 'landing' | 'vaccines' | 'register' | 'home' | 'family' | 'profile-person' | 'rabies' | 'scan' | 'ask' | 'reminders' | 'adult' | 'clinic' | 'digital' | 'alerts' | 'profile' | 'employer' | 'agency' | 'admin'
   | 'clinic-billing' | 'employer-billing' | 'agency-billing' | 'clinic-patients' | 'clinic-vaccines' | 'clinic-stock' | 'agency-clients'
-export const screens: Screen[] = ['landing', 'register', 'home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'clinic', 'digital', 'alerts', 'profile', 'employer', 'agency', 'admin', 'clinic-billing', 'employer-billing', 'agency-billing', 'clinic-patients', 'clinic-vaccines', 'clinic-stock', 'agency-clients']
+export const screens: Screen[] = ['landing', 'vaccines', 'register', 'home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'clinic', 'digital', 'alerts', 'profile', 'employer', 'agency', 'admin', 'clinic-billing', 'employer-billing', 'agency-billing', 'clinic-patients', 'clinic-vaccines', 'clinic-stock', 'agency-clients']
 /** SRS 3.13: every screen except the landing page belongs to one panel, which has its own sign-in. */
 export type PanelId = 'family' | 'clinic' | 'employer' | 'agency' | 'admin'
 export const panelOf = (s: Screen): PanelId | null =>

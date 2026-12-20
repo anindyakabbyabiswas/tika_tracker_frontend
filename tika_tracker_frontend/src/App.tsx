@@ -33,9 +33,10 @@ import { BillingScreen } from './screens/BillingScreen'
 import { AdminScreen } from './screens/AdminScreen'
 import { DigitalCardScreen } from './screens/DigitalCardScreen'
 import { AlertsScreen } from './screens/AlertsScreen'
+import { VaccinesScreen } from './screens/VaccinesScreen'
 import { AccountScreen } from './screens/AccountScreen'
 
-const familyScreens = ['home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'alerts', 'profile', 'digital']
+const familyScreens = ['home', 'vaccines', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'alerts', 'profile', 'digital']
 
 export default function App() {
   return <AppProvider><AuthProvider><FamilyProvider><Shell/></FamilyProvider></AuthProvider></AppProvider>
@@ -84,6 +85,7 @@ function Shell() {
     {(screen === 'clinic-billing' || screen === 'employer-billing' || screen === 'agency-billing') && isOrgPanel && <BillingScreen key={panel} panel={panel}/>}
     {screen === 'admin' && <AdminScreen/>}
     {screen === 'digital' && <DigitalCardScreen/>}
+    {screen === 'vaccines' && <VaccinesScreen/>}
     {screen === 'alerts' && <AlertsScreen/>}
     {screen === 'profile' && <AccountScreen/>}
   </>

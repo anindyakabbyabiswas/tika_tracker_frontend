@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Banknote, Building2, CheckCircle2, FileText, Gift, Hourglass, Megaphone, MessageCircleQuestion, Plus, RotateCcw, Search, Send, ShieldCheck, Syringe, Tags, WifiOff, X } from 'lucide-react'
+import { Banknote, BookOpenCheck, Building2, CheckCircle2, FileText, Gift, Hourglass, Megaphone, MessageCircleQuestion, Plus, RotateCcw, Search, Send, ShieldCheck, Syringe, Tags, WifiOff, X } from 'lucide-react'
 import { Card } from '../components/Shell'
 import { Kpi } from '../app/ui'
 import { useApp } from '../app/AppContext'
 import { useAuth } from '../app/AuthContext'
 import { api, apiBlob, ApiError, type Session } from '../api/client'
-import type { AdminOverview, AdminRole, CampaignArea, CampaignCreated, CampaignOut, CampaignPreview, CampaignStatus, Vaccine, GrantReason, InvoiceOut, OrgOut, OrgStatus, PayMethod, PaymentRow, PersonFound, PlanCode, PlanOut, SubState, SubscriptionOut, ManualResearchStatus, PriceAvailability, PriceObservation, PriceSourceOut, PriceType, PriceVerification, PricingOverview, ResearchStatus, VaccinePrices } from '../api/types'
+import type { CatalogueChangeRow, CatalogueReviewList, CatalogueReviewRow, VaccineDetail, AdminOverview, AdminRole, CampaignArea, CampaignCreated, CampaignOut, CampaignPreview, CampaignStatus, Vaccine, GrantReason, InvoiceOut, OrgOut, OrgStatus, PayMethod, PaymentRow, PersonFound, PlanCode, PlanOut, SubState, SubscriptionOut, ManualResearchStatus, PriceAvailability, PriceObservation, PriceSourceOut, PriceType, PriceVerification, PricingOverview, ResearchStatus, VaccinePrices } from '../api/types'
 import { num, t, type Language as Lang } from '../i18n'
 import { dateText, PlanBadge, price, stateTag } from './BillingScreen'
 
-type Tab = 'overview' | 'orgs' | 'people' | 'plans' | 'payments' | 'campaigns' | 'pricing'
+type Tab = 'overview' | 'orgs' | 'people' | 'plans' | 'payments' | 'campaigns' | 'pricing' | 'catalogue'
 /** FR-ADM-01: each role sees only its own screens (the API enforces the same split). */
 const TABS: Record<AdminRole, Tab[]> = {
-  super_admin: ['overview', 'orgs', 'people', 'plans', 'payments', 'campaigns', 'pricing'], verification_officer: ['overview', 'orgs', 'people'],
-  finance_officer: ['overview', 'people', 'plans', 'payments', 'pricing'], content_reviewer: ['overview', 'campaigns', 'pricing'],
+  super_admin: ['overview', 'orgs', 'people', 'plans', 'payments', 'campaigns', 'pricing', 'catalogue'], verification_officer: ['overview', 'orgs', 'people'],
+  finance_officer: ['overview', 'people', 'plans', 'payments', 'pricing'], content_reviewer: ['overview', 'campaigns', 'pricing', 'catalogue'],
 }
 const ORG_PLAN: Record<OrgOut['type'], PlanCode> = { clinic: 'clinic', employer: 'employer', agency: 'pilgrimage' }
 const REASONS: GrantReason[] = ['pilot', 'demo', 'ngo_sponsor', 'telco_sponsor', 'hardship', 'partner']
@@ -38,6 +38,7 @@ export function AdminScreen() {
     {current === 'payments' && <PaymentsTab who={who}/>}
     {current === 'campaigns' && <CampaignsTab who={who}/>}
     {current === 'pricing' && <PricingTab who={who}/>}
+    {current === 'catalogue' && <CatalogueTab who={who}/>}
   </main>
 }
 
@@ -547,4 +548,81 @@ function CampaignsTab({ who }: { who: Session }) {
       <div className="clinic-bottom-note"><ShieldCheck size={14}/> {s.privacy}</div></Card>
     {cancelling && <ReasonDialog title={`${s.cancel} · ${lang === 'bn' ? cancelling.title.bn : cancelling.title.en}`} action={s.cancel} onClose={() => setCancelling(null)} onSubmit={reason => cancel(cancelling, reason)}><p>{s.cancelNote}</p></ReasonDialog>}
   </div>
+}
+
+const catalogueTag = { draft: 'soon', approved: 'good', archived: 'muted' } as const
+
+/** Admin > Catalogue review (FR-CAT): the content reviewer (a doctor) approves, returns or archives each vaccine entry. */
+function CatalogueTab({ who }: { who: Session }) {
+  const { d, lang } = useApp()
+  const c = d.adminS.vcat
+  const list = useLoad<CatalogueReviewList>(who, '/admin/catalogue/vaccines')
+  const [filter, setFilter] = useState<'all' | 'draft' | 'approved' | 'archived'>('draft')
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState<CatalogueReviewRow | null>(null)
+  if (list.failed) return <Failed onRetry={list.load}/>
+  if (!list.data) return <p className="muted-copy">…</p>
+  const o = list.data
+  const needle = q.trim().toLowerCase()
+  const rows = o.rows.filter(r => (filter === 'all' || r.status === filter)
+    && (!needle || r.code.toLowerCase().includes(needle) || r.name.en.toLowerCase().includes(needle) || r.name.bn.includes(q.trim())))
+  return <div className="admin-stack">
+    <div className="kpi-grid admin-kpis">
+      <Kpi label={c.kDrafts} value={num(o.drafts, lang)} delta="" Icon={Hourglass} color="amber-bg"/>
+      <Kpi label={c.kApproved} value={num(o.approved, lang)} delta="" Icon={CheckCircle2} color="green-bg"/>
+      <Kpi label={c.kRecheck} value={num(o.recheck_due, lang)} delta={c.recheck} Icon={BookOpenCheck} color="blue-bg"/>
+    </div>
+    <Card className="billing-card">
+      <div className="eyebrow">{c.eyebrow}</div>
+      <p className="privacy-line"><ShieldCheck size={14}/> {c.hint}</p>
+      <div className="table-heading">
+        <div className="filter-chips" role="group">{([['draft', c.draft], ['approved', c.approved], ['archived', c.archived], ['all', c.all]] as const).map(([f, label]) =>
+          <button key={f} className={filter === f ? 'active' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{label}</button>)}</div>
+        <label className="search-field"><Search size={14}/><input aria-label={c.search} placeholder={c.search} value={q} onChange={e => setQ(e.target.value)}/></label>
+      </div>
+      <div className="table-wrap"><table className="clinic-table price-table"><thead><tr><th>{c.colVaccine}</th><th>{c.colStatus}</th><th>{c.colFacts}</th><th></th></tr></thead><tbody>
+        {rows.length === 0 && <tr><td colSpan={4} className="table-empty">{d.adminS.queueEmpty}</td></tr>}
+        {rows.map(r => <tr key={r.code}>
+          <td><b>{r.name[lang]}</b><small>{r.code}</small></td>
+          <td><span className={`status-tag ${catalogueTag[r.status]}`}>{c[r.status]}</span>{r.recheck_due && <small className="cell-note">{c.recheck}</small>}</td>
+          <td>{r.has_facts ? c.facts : c.noFacts}<small>{r.sources ? t(c.sourcesN, { n: r.sources }, lang) : c.noSource}</small></td>
+          <td><button className="table-action" onClick={() => setOpen(r)}>{c.review}</button></td>
+        </tr>)}
+      </tbody></table></div>
+    </Card>
+    {open && <CatalogueReview who={who} row={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); list.load() }}/>}
+  </div>
+}
+
+function CatalogueReview({ who, row, onClose, onDone }: { who: Session; row: CatalogueReviewRow; onClose: () => void; onDone: () => void }) {
+  const { d, lang } = useApp()
+  const c = d.adminS.vcat
+  const det = useLoad<VaccineDetail>(who, `/catalogue/vaccines/${encodeURIComponent(row.code)}?include_drafts=true`)
+  const hist = useLoad<CatalogueChangeRow[]>(who, `/admin/catalogue/vaccines/${encodeURIComponent(row.code)}/history`)
+  const { run, busy } = useAct()
+  const [action, setAction] = useState<'return' | 'archive' | null>(null)
+  const v = det.data
+  const post = (verb: string, body: object) => api(who, `/admin/catalogue/vaccines/${encodeURIComponent(row.code)}/${verb}`, { method: 'POST', body: JSON.stringify(body) })
+  const facts: [string, string | null | undefined][] = v ? [[c.detailPurpose, lang === 'bn' && v.purpose_bn ? v.purpose_bn : v.purpose_en], [c.detailAge, v.recommended_age_en], [c.detailContra, v.contraindications_en],
+    [c.detailPrecautions, v.precautions_en], [c.detailSide, v.common_side_effects_en], [c.detailSerious, v.serious_reactions_en], [c.detailPregnancy, v.pregnancy_note_en],
+    [c.detailBreast, v.breastfeeding_note_en], [c.detailStorage, v.storage_en], [c.detailCountry, v.country_notes_en]] : []
+  if (action) return <ReasonDialog title={t(action === 'return' ? c.returnTitle : c.archiveTitle, { name: row.name[lang] }, lang)} action={action === 'return' ? c.return : c.archive} onClose={() => setAction(null)}
+    onSubmit={reason => run(() => post(action, { reason }), action === 'return' ? c.returnDone : c.archiveDone, onDone)}><p className="muted-copy">{action === 'return' ? c.returnHint : c.archiveHint}</p></ReasonDialog>
+  return <Dialog onClose={onClose}>
+    <div className="eyebrow">{c.eyebrow}</div><h2>{row.name[lang]} <small className="muted-copy">{row.code}</small></h2>
+    {det.failed && <Failed onRetry={det.load}/>}
+    {!v && !det.failed && <p className="muted-copy">…</p>}
+    {v && <div className="review-detail">
+      {facts.map(([label, text]) => <p key={label}><b>{label}</b><br/>{text || <span className="muted-copy">{c.detailNone}</span>}</p>)}
+      <p><b>{c.detailSources}</b></p>
+      {v.sources.length === 0 ? <p className="review-warning">{c.noSource}</p> : <ul>{v.sources.map((s, i) => <li key={i}>{s.organisation}: {s.url ? <a href={s.url} target="_blank" rel="noreferrer noopener">{s.title}</a> : s.title}{s.published_on ? ` (${s.published_on})` : ''}</li>)}</ul>}
+    </div>}
+    {hist.data && <details><summary>{c.historyTitle}</summary>{hist.data.length === 0 ? <p className="muted-copy">{c.noHistory}</p> : <ul>{hist.data.map((h, i) => <li key={i}>{h.action}: {h.before_status} → {h.after_status}{h.reason ? ` · ${h.reason}` : ''}</li>)}</ul>}</details>}
+    {row.status !== 'approved' && !row.can_approve && <p className="review-warning">{c.cannotApprove}</p>}
+    <div className="modal-actions">
+      {row.status !== 'archived' && <button className="btn outline" disabled={busy} onClick={() => setAction('archive')}>{c.archive}</button>}
+      {row.status !== 'archived' && <button className="btn outline" disabled={busy} onClick={() => setAction('return')}>{c.return}</button>}
+      {row.status !== 'approved' && <button className="btn primary" disabled={busy || !row.can_approve} onClick={() => run(() => post('approve', {}), c.approveDone, onDone)}>{c.approve}</button>}
+    </div>
+  </Dialog>
 }

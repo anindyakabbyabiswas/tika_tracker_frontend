@@ -17,7 +17,7 @@ from app.config import get_settings
 
 log = logging.getLogger("tika.llm")
 CHAT_PATH = "/chat/completions"
-TIMEOUT = 40.0
+TIMEOUT = 20.0   # seconds per provider call: Gemini sometimes stalls for minutes, so a scan must fall through quickly
 
 
 class ProviderUnavailable(Exception):
@@ -41,7 +41,7 @@ def _gemini(prompt: str, model: str, images: list[Image], json_out: bool, temper
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=get_settings().gemini_api_key)
+    client = genai.Client(api_key=get_settings().gemini_api_key, http_options=types.HttpOptions(timeout=int(TIMEOUT * 1000), retry_options=types.HttpRetryOptions(attempts=1)))
     parts = [types.Part.from_bytes(data=i.data, mime_type=i.mime) for i in images] + [prompt]
     cfg = types.GenerateContentConfig(temperature=temperature,
                                       response_mime_type="application/json" if json_out else None)
@@ -79,6 +79,13 @@ def generate(prompt: str, *, fast: bool = False, images: list[Image] | None = No
             return LlmResult(_gemini(prompt, model, images, json_out, temperature), "gemini", model)
         except Exception as e:  # noqa: BLE001 - provider SDKs raise many types; decide by status code
             log.warning("gemini failed (%s); %s", type(e).__name__, "trying OpenRouter" if _retryable(e) else "not retrying")
+            if _retryable(e) and images and model != s.gemini_fast_model:
+                # A photo read: the lighter Gemini model is usually up when the main one stalls. The user still checks every row.
+                try:
+                    return LlmResult(_gemini(prompt, s.gemini_fast_model, images, json_out, temperature), "gemini", s.gemini_fast_model)
+                except Exception as e2:  # noqa: BLE001
+                    log.warning("gemini %s failed too (%s)", s.gemini_fast_model, type(e2).__name__)
+                    e = e2
             if not _retryable(e) and not s.openrouter_api_key:
                 raise ProviderUnavailable(type(e).__name__) from e
     if s.openrouter_api_key:

@@ -199,3 +199,22 @@ export interface StockLotRow { id: string; vaccine_code: string; vaccine: Locali
 export interface StockOut { today: string; lots: StockLotRow[]; vaccines: { vaccine_code: string; vaccine: LocalisedName; usable: number; threshold: number; low: boolean }[]; expiring_soon: number; expired_with_stock: number }
 export interface StockProduct { id: string; vaccine_code: string; vaccine: LocalisedName; brand: string }
 export interface GiveLot { id: string; brand: string; lot_no: string; expires_on: string; balance: number }
+
+// Admin > Catalogue review (FR-CAT) and the shared vaccine detail.
+export type CatalogueStatus = 'draft' | 'approved' | 'archived'
+export interface CatalogueReviewRow { code: string; name: LocalisedName; category: string; status: CatalogueStatus; has_facts: boolean; sources: number; oldest_source_check: string | null; recheck_due: boolean; reviewed_at: string | null; can_approve: boolean }
+export interface CatalogueReviewList { rows: CatalogueReviewRow[]; drafts: number; approved: number; archived: number; recheck_due: number }
+export interface CatalogueChangeRow { action: string; before_status: string | null; after_status: string | null; reason: string | null; decided_at: string | null }
+export interface CatalogueSourceOut { organisation: string; title: string; url: string | null; published_on: string | null; guideline_version: string | null; country: string | null; field_group: string }
+export interface VaccineDetail {
+  code: string; name: LocalisedName; generic_name: string | null; abbreviation: string | null; category: string; bd_class: string; route: string | null
+  purpose_en: string | null; purpose_bn: string | null; recommended_age_en: string | null; contraindications_en: string | null; precautions_en: string | null
+  common_side_effects_en: string | null; serious_reactions_en: string | null; pregnancy_note_en: string | null; breastfeeding_note_en: string | null
+  storage_en: string | null; eligibility_en: string | null; country_notes_en: string | null; schedule_series: string[]; reviewed_at: string | null
+  antigens: { disease_code: string; disease: LocalisedName; antigen_label: string | null }[]
+  products: { id: string; brand: string; manufacturer: string | null; formulation: string | null; presentation: string | null; dose_volume: string | null; licensed_bd: string }[]
+  sources: CatalogueSourceOut[]
+}
+export interface CatalogueList { total: number; vaccines: { code: string; name: LocalisedName; abbreviation: string | null; category: string; bd_class: string; diseases: LocalisedName[] }[] }
+
+export interface PlanItemOut { vaccine_code: string; vaccine: LocalisedName; status: 'interested' | 'planned' | 'deferred' | 'declined' | 'contraindicated'; note: string | null; updated_at: string }

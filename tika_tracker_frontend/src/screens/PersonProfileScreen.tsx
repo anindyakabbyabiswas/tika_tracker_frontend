@@ -4,6 +4,7 @@ import { Card, PageTitle } from '../components/Shell'
 import { statusClass, initials } from '../app/ui'
 import { useApp } from '../app/AppContext'
 import { useProfile } from '../app/FamilyData'
+import { CertificatesCard } from '../components/CertificatesCard'
 import type { Dose } from '../data/mock'
 
 const TAG: Record<Dose['status'], string> = { done: 'good', overdue: 'late', missed: 'late', due: 'soon' }
@@ -33,7 +34,8 @@ export function PersonProfileScreen() {
     {profile?.other_doses && profile.other_doses.length > 0 && <>
       <div className="section-row"><h2>{d.profileS.otherVaccines}</h2></div>
       <Card className="timeline-card">{profile.other_doses.map((o, i) => <div className="timeline-row done" key={i}><div className="timeline-mark"><Check size={13}/></div><div className="timeline-details"><div className="dose-head"><b>{lang === 'bn' ? o.vaccine.bn : o.vaccine.en}</b><span className="status-tag good">{d.doseStatus.given}</span></div><span>{d.profileS.doseN.replace('{n}', String(o.dose_no))} · {o.date}</span>{(o.product || o.batch) && <small>{[o.product, o.batch].filter(Boolean).join(' · ')}</small>}</div></div>)}</Card>
-    </>}</div>
+    </>}
+    {profile && <CertificatesCard tikaId={person.id} access={profile.access} doses={profile.doses}/>}</div>
     <aside className="profile-side"><Card className="alert-people"><div className="side-card-title"><span className="quick-icon blue-bg"><Bell size={16}/></span><b>{d.profileS.whoGetsAlerts}</b></div>
       {recipients.map((r, i) => <div className="alert-person" key={i}><span className={`person-avatar mini ${i ? 'lavender' : ''}`}>{initials(r.name)}</span><span><b>{r.name}</b><small>{r.role === 'first' ? d.profileS.firstReminder : d.profileS.ifMissed}</small></span><CheckCircle2 size={17} className="check-green"/></div>)}
       <button className="link-button" onClick={() => go('adult')}>{d.profileS.manageAlerts} <ArrowRight size={14}/></button></Card>

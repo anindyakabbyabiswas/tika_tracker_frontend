@@ -163,6 +163,21 @@ class Dose(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class VaccineDocument(Base):
+    """FR-MYV-05: a certificate or card photo on a record, optionally tied to one dose. Never makes a dose verified."""
+    __tablename__ = "vaccine_document"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    person_id: Mapped[uuid.UUID] = _fk_person()
+    dose_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.dose.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(Text)   # certificate | card
+    file_name: Mapped[str] = mapped_column(Text)
+    mime: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    content: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    uploaded_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id", ondelete="SET NULL"))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Reminder(Base):
     __tablename__ = "reminder"
     id: Mapped[uuid.UUID] = _uuid_pk()
