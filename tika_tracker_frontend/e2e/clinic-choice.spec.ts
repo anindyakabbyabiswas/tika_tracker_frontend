@@ -48,9 +48,14 @@ test('Manage access can share a record with another clinic', async ({ page, requ
   await page.locator('.bottom-nav').getByRole('button', { name: 'Profile' }).click()
   await page.getByRole('button', { name: /Privacy/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Who can see this record' })).toBeVisible()
+  const share = page.getByLabel('Share with another clinic')
+  if (await share.count() === 0) await page.getByLabel(/Mugda General Hospital/).click()   // left over from an earlier run: withdraw it first
+  await expect(share).toBeVisible()
   await page.getByLabel('Share with another clinic').selectOption({ label: 'Mugda General Hospital · Mugda Ward 6' })
   await page.getByRole('button', { name: 'Share', exact: true }).click()
   await expect(page.getByText(/Mugda General Hospital/).first()).toBeVisible()
   expect(await patientNames(request, GEN_STAFF, 'mugda-gen', 'Morsheda')).toContain('Morsheda Begum')
   expect(await patientNames(request, W7_STAFF, 'mugda-w7', 'Morsheda')).not.toContain('Morsheda Begum')
+  await page.getByLabel(/Mugda General Hospital/).click()   // put the record back as it was
+  await expect(page.getByLabel(/Mugda General Hospital/)).not.toBeChecked()
 })
