@@ -3,7 +3,7 @@ written before any SMS is tried, so basic alerts work even if the SMS provider i
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app import clock
@@ -33,6 +33,15 @@ def list_notifications(actor: Actor = Depends(current_actor), db: Session = Depe
     unread = db.scalar(select(func.count()).select_from(Notification)
                        .where(Notification.account_id == acc_id, Notification.read_at.is_(None))) or 0
     return NotificationsOut(unread=unread, items=[_out(r) for r in rows])
+
+
+@router.post("/notifications/read-all")
+def mark_all_read(actor: Actor = Depends(current_actor), db: Session = Depends(get_db)):
+    now = clock.now(db)
+    res = db.execute(update(Notification).where(Notification.account_id == actor.account.id, Notification.read_at.is_(None))
+                     .values(read_at=now))
+    db.commit()
+    return {"marked": res.rowcount or 0}
 
 
 @router.post("/notifications/{notification_id}/read", response_model=NotificationOut)

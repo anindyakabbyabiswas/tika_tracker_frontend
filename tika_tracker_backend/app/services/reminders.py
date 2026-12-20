@@ -74,8 +74,29 @@ def _queue(db: Session, kind: str, p: Person, to: Person, d, place: str | None, 
     return send_once(db, r)
 
 
+def _notification_meta(r: Reminder) -> tuple[str, str, str, str]:
+    """Map a reminder row to (notification kind, title_en, title_bn, client route hint)."""
+    rabies_link = "rabies" if r.vaccine_code == "RABIES" else "family"
+    table = {
+        "pre3": ("dose_upcoming", "Upcoming vaccine dose", "আসন্ন টিকার ডোজ", rabies_link),
+        "pre1": ("dose_upcoming", "Dose due tomorrow", "আগামীকাল ডোজ দেওয়ার দিন", rabies_link),
+        "due": ("dose_due", "Dose due today", "আজ ডোজ দেওয়ার দিন", rabies_link),
+        "missed": ("dose_overdue", "Missed vaccine dose", "টিকার ডোজ বাদ পড়েছে", rabies_link),
+        "escalation": ("dose_escalation", "Family follow-up needed", "পরিবারের সহায়তা প্রয়োজন", rabies_link),
+        "clinic_nudge": ("dose_overdue", "Clinic reminder: overdue dose", "ক্লিনিকের রিমাইন্ডার: বাকি ডোজ", "family"),
+        "confirmed": ("dose_confirmed", "Dose confirmed by clinic", "ক্লিনিক ডোজ নিশ্চিত করেছে", "family"),
+        "handoff_answer": ("handoff_answer", "Health worker replied", "স্বাস্থ্যকর্মী উত্তর দিয়েছেন", "ask"),
+        "travel_nudge": ("travel_nudge", "Travel vaccine needed", "ভ্রমণের টিকা প্রয়োজন", "family"),
+        "campaign": ("campaign", "Vaccination campaign alert", "টিকা ক্যাম্পেইন সতর্কবার্তা", "reminders"),
+        "share_request": ("share_request", "New sharing request", "নতুন শেয়ারিং অনুরোধ", "home"),
+        "registered": ("registered", "Record registered at clinic", "ক্লিনিকে রেকর্ড নিবন্ধিত", "home"),
+    }
+    return table.get(r.kind, (r.kind, "Vaccine notification", "টিকার বিজ্ঞপ্তি", "reminders"))
+
+
 def send_once(db: Session, r: Reminder) -> bool:
-    """Insert the message (unique dedupe_key) and commit it before sending, so it is never sent twice."""
+    """Insert the message (unique dedupe_key), write & commit its in-app notification first (FR-NTF-02), and only
+    then attempt SMS delivery — so an SMS failure never stops the in-app notification or resends the message."""
     try:
         with db.begin_nested():
             db.add(r)
@@ -83,8 +104,23 @@ def send_once(db: Session, r: Reminder) -> bool:
     except IntegrityError:  # another worker queued it first
         return False
     db.commit()       # the row exists before anything leaves the building: a later failure never resends it
-    deliver(db, r)
-    db.commit()
+    try:
+        from app.services.notifications import notify_recipient_accounts
+        kind, title_en, title_bn, link = _notification_meta(r)
+        notify_recipient_accounts(db, r.recipient_id, person_id=r.person_id, kind=kind,
+                                  title_en=title_en, title_bn=title_bn,
+                                  body_en=r.body_en, body_bn=r.body_bn,
+                                  link=link, dedupe_key=f"rem:{r.dedupe_key}")
+        db.commit()   # committed in its own transaction BEFORE any SMS is attempted
+    except Exception:
+        db.rollback()
+        log.exception("Failed to create in-app notification for reminder %s", r.dedupe_key)
+    try:
+        deliver(db, r)
+        db.commit()
+    except Exception:
+        db.rollback()
+        log.exception("SMS delivery failed for reminder %s", r.dedupe_key)
     return True
 
 

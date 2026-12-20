@@ -341,6 +341,14 @@ const en = {
     footer: 'Lifelong vaccine records for Bangladesh · English and বাংলা',
   },
   demoGuide: 'Demo guide',
+  alertsS: {
+    eyebrow: 'NOTIFICATIONS', title: 'Alerts for your family', subtitle: 'Due doses, reminders, clinic confirmations and sharing requests.',
+    markAll: 'Mark all read', unreadCount: '{n} unread', allRead: 'All caught up',
+    empty: 'No notifications yet', emptySub: 'Upcoming, due and missed dose alerts will appear here — even if SMS is off.',
+    loading: 'Loading notifications…', loadFailed: 'Could not load notifications', retry: 'Try again',
+    markedAll: 'All notifications marked as read', smsNote: 'Safety reminders for due, overdue and rabies doses stay free on every plan.',
+    today: 'Today', yesterday: 'Yesterday',
+  },
   accountS: {
     eyebrow: 'YOUR ACCOUNT', subtitle: 'Account owner', verified: 'Verified',
     appearance: 'Appearance', darkMode: 'Dark mode', lightMode: 'Light mode',
@@ -833,6 +841,14 @@ const bn: DeepString<Dictionary> = {
     footer: 'বাংলাদেশের জন্য আজীবন টিকার রেকর্ড · English ও বাংলা',
   },
   demoGuide: 'ডেমো নির্দেশিকা',
+  alertsS: {
+    eyebrow: 'বিজ্ঞপ্তি', title: 'আপনার পরিবারের সতর্কবার্তা', subtitle: 'আসন্ন ডোজ, রিমাইন্ডার, ক্লিনিকের নিশ্চিতকরণ ও শেয়ারিং অনুরোধ।',
+    markAll: 'সব পড়া হয়েছে', unreadCount: '{n}টি অপঠিত', allRead: 'সব দেখা হয়েছে',
+    empty: 'এখনো কোনো বিজ্ঞপ্তি নেই', emptySub: 'আসন্ন, নির্ধারিত ও বাদ পড়া ডোজের সতর্কবার্তা এখানে দেখাবে — SMS বন্ধ থাকলেও।',
+    loading: 'বিজ্ঞপ্তি লোড হচ্ছে…', loadFailed: 'বিজ্ঞপ্তি লোড করা যায়নি', retry: 'আবার চেষ্টা করুন',
+    markedAll: 'সব বিজ্ঞপ্তি পড়া হয়েছে হিসেবে চিহ্নিত', smsNote: 'নির্ধারিত, বাকি ও জলাতঙ্ক ডোজের নিরাপত্তা রিমাইন্ডার সব প্ল্যানে বিনামূল্যে।',
+    today: 'আজ', yesterday: 'গতকাল',
+  },
   accountS: {
     eyebrow: 'আপনার অ্যাকাউন্ট', subtitle: 'অ্যাকাউন্ট মালিক', verified: 'যাচাইকৃত',
     appearance: 'থিম', darkMode: 'ডার্ক মোড', lightMode: 'লাইট মোড',

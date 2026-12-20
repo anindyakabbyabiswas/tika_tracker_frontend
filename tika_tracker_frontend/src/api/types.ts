@@ -200,6 +200,13 @@ export interface StockOut { today: string; lots: StockLotRow[]; vaccines: { vacc
 export interface StockProduct { id: string; vaccine_code: string; vaccine: LocalisedName; brand: string }
 export interface GiveLot { id: string; brand: string; lot_no: string; expires_on: string; balance: number }
 
+// In-app notifications (FR-NTF-01..04).
+export interface NotificationOut {
+  id: string; kind: string; title: LocalisedName; body: LocalisedName
+  link: string | null; person_id: string | null; read_at: string | null; created_at: string
+}
+export interface NotificationsOut { unread: number; items: NotificationOut[] }
+
 // Admin > Catalogue review (FR-CAT) and the shared vaccine detail.
 export type CatalogueStatus = 'draft' | 'approved' | 'archived'
 export interface CatalogueReviewRow { code: string; name: LocalisedName; category: string; status: CatalogueStatus; has_facts: boolean; sources: number; oldest_source_check: string | null; recheck_due: boolean; reviewed_at: string | null; can_approve: boolean }

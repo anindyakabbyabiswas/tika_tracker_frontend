@@ -12,7 +12,7 @@ from app.audit import audit
 from app.config import get_settings
 from app.db import get_db
 from app.deps import Actor, require_role
-from app.models import Account, Dose, Person, Reminder
+from app.models import Account, Dose, Notification, Person, Reminder
 from app.schemas.common import LocalisedName
 from app.schemas.rabies import AdvanceIn, ClockOut, SmsOut
 from app.services.permissions import visible_owner_ids
@@ -68,7 +68,11 @@ def reset_clock(actor: Actor = Depends(require_role("family")), db: Session = De
     dedupe keys would otherwise stop the same SMS on stage). Only those: real messages are kept. Doses dated after
     the real today go too: saving a dose refuses future dates, so these were confirmed during the fast-forward (the
     UC-5 rehearsal) and would otherwise stay "given" in the next run."""
-    db.execute(delete(Reminder).where(Reminder.send_at > datetime.now(timezone.utc) + timedelta(minutes=1)))
+    cutoff = datetime.now(timezone.utc) + timedelta(minutes=1)
+    future_keys = [f"rem:{k}" for k in db.scalars(select(Reminder.dedupe_key).where(Reminder.send_at > cutoff)).all()]
+    if future_keys:
+        db.execute(delete(Notification).where(Notification.dedupe_key.in_(future_keys)))
+    db.execute(delete(Reminder).where(Reminder.send_at > cutoff))
     future = db.execute(select(Dose.id, Person.tika_id).join(Person, Person.id == Dose.person_id)
                         .where(Dose.date > datetime.now(clock.DHAKA).date())).all()
     for _, tika_id in future:

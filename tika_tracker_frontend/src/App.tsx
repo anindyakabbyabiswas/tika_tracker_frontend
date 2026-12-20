@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { CheckCircle2, UserPlus } from 'lucide-react'
 import { Button } from './components/ui/button'
 import { Card as UiCard, CardContent, CardDescription, CardHeader, CardTitle } from './components/ui/card'
 import { AuthProvider, useAuth } from './app/AuthContext'
 import { SignInPanel } from './components/panels/SignInPanel'
 import { OrgGate } from './components/panels/OrgGate'
-import type { MeAccount } from './api/types'
+import type { MeAccount, NotificationsOut } from './api/types'
+import { api } from './api/client'
 import { BottomNav, Header } from './components/Shell'
 import { EmployerScreen } from './screens/EmployerScreen'
 import { AgencyClientsScreen } from './screens/AgencyClientsScreen'
@@ -16,7 +17,7 @@ import { AgencyScreen } from './screens/AgencyScreen'
 import { AppProvider, useApp } from './app/AppContext'
 import { FamilyProvider } from './app/FamilyData'
 import { Modals } from './app/Modals'
-import { ALERT_COUNT, panelOf, type PanelId } from './app/ui'
+import { panelOf, type PanelId } from './app/ui'
 import { useDemoMode } from './app/useDemoMode'
 import { LandingScreen } from './screens/LandingScreen'
 import { RegisterScreen } from './screens/RegisterScreen'
@@ -58,6 +59,15 @@ function Shell() {
   const hasRecord = !!me?.tika_id
   const familyScreen = panel === 'family' && familyScreens.includes(screen)
   const showFamilyNav = familyScreen && open && hasRecord
+  const [unreadAlerts, setUnreadAlerts] = useState(0)
+
+  useEffect(() => {
+    if (!showFamilyNav) { setUnreadAlerts(0); return }
+    if (screen === 'alerts') return   // AlertsScreen fetches the full list and calls onChanged(unread)
+    let stop = false
+    api<NotificationsOut>('family', '/notifications?limit=1').then(r => { if (!stop) setUnreadAlerts(r.unread) }).catch(() => { /* keep last count */ })
+    return () => { stop = true }
+  }, [showFamilyNav, screen, me?.tika_id])
 
   let body: ReactNode
   if (!panel) body = <LandingScreen/>
@@ -86,15 +96,15 @@ function Shell() {
     {screen === 'admin' && <AdminScreen/>}
     {screen === 'digital' && <DigitalCardScreen/>}
     {screen === 'vaccines' && <VaccinesScreen/>}
-    {screen === 'alerts' && <AlertsScreen/>}
+    {screen === 'alerts' && <AlertsScreen onChanged={setUnreadAlerts}/>}
     {screen === 'profile' && <AccountScreen/>}
   </>
 
   return <div className="app-shell">
     <Header theme={theme} toggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')} lang={lang} setLang={setLang} onHome={() => go('landing')}
-      panel={me ? panel : null} familyNav={showFamilyNav} orgNav={isOrgPanel && open} page={screen} navigate={go} alertCount={ALERT_COUNT} />
+      panel={me ? panel : null} familyNav={showFamilyNav} orgNav={isOrgPanel && open} page={screen} navigate={go} alertCount={unreadAlerts} />
     {body}
-    {showFamilyNav && <BottomNav lang={lang} page={screen} navigate={go} alertCount={ALERT_COUNT}/>}
+    {showFamilyNav && <BottomNav lang={lang} page={screen} navigate={go} alertCount={unreadAlerts}/>}
     <footer className={`site-footer ${showFamilyNav ? 'with-nav' : ''}`}><span>© 2026 Tika Tracker · {d.landS.footer}</span>{demo && <button onClick={() => setModal('guide')}>{d.demoGuide}</button>}</footer>
     {toast && <div className="toast"><CheckCircle2 size={17}/>{toast}</div>}
     <Modals/>
