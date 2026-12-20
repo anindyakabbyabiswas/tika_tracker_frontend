@@ -183,3 +183,10 @@ export type PriceObservation = {
 export type VaccinePrices = { vaccine_code: string; vaccine: LocalisedName; research_status: ResearchStatus; research_note: string | null; observations: PriceObservation[]; disclaimer: string }
 export type PricingOverviewRow = { vaccine_code: string; vaccine: LocalisedName; catalogue_status: 'draft' | 'approved' | 'archived'; research_status: ResearchStatus; research_note: string | null; observations: number; verified: number; unverified: number; disputed: number; mapping_to_verify: number }
 export type PricingOverview = { vaccines: number; with_observations: number; without_observations: number; observations: number; verified: number; rows: PricingOverviewRow[] }
+
+// Clinic > Vaccines (FR-CVM-01/02, FR-PRC-05/06). Money in BDT.
+export type OfferAvailability = 'available' | 'out_of_stock' | 'paused'
+export interface ClinicOffer { availability: OfferAvailability; price: number | null; admin_fee: number | null; consultation_fee: number | null; package_price: number | null; discount: number | null; epi_free: boolean; active: boolean; updated_at: string | null }
+export interface ClinicVaccineRow { code: string; name: LocalisedName; category: string; catalogue_status: string; reference: { status: string; observations: number; verified: number; min: number | null; max: number | null }; offer: ClinicOffer | null }
+export interface ClinicVaccinesOut { clinic_id: string; disclaimer: string; rows: ClinicVaccineRow[] }
+export interface ClinicPriceHistoryOut { rows: { price: number | null; admin_fee: number | null; consultation_fee: number | null; package_price: number | null; discount: number | null; epi_free: boolean; changed_at: string }[] }

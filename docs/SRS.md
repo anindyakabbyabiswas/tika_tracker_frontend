@@ -444,14 +444,14 @@ products, offers, stock and doses.
 | Central vaccine catalogue | FR-VAC-01 to 10 | Done: tables, 39 vaccines as drafts (19 with short facts, 20 name-only), 29 diseases, 6 sources, read API, drafts admin-only | Not yet: catalogue browser and detail (FR-MYV-01) |
 | Reference prices with provenance | FR-PRC-01 to 04 | Done: tables, 39 observations, 7 price sources, research status for all 39 vaccines, admin API, audit, tests | Done: Admin > Vaccine prices (overview, gaps, verify, dispute, withdraw, research result, add observation) |
 | Reference prices for families | FR-PRC-07 | Done: `GET /catalogue/vaccines/{code}/prices` | Not yet: price panel on the vaccine detail |
-| Clinic prices, fees, discount, history | FR-PRC-05, 06, FR-CVM-02 | Schema only (columns and history table) | Not yet |
+| Clinic prices, fees, discount, history | FR-PRC-05, 06, FR-CVM-02 | Done: `PUT /clinics/{id}/vaccines/{code}`, `GET .../history` (append-only, audited) | Done: Clinic > Vaccines, edit dialog, price history; reference range read-only beside it |
 | Personal plan | FR-MYV-02, 03 | Plan API done; computed statuses not yet | Not yet |
 | Patient dashboard, timeline, recommended | FR-MYV-04 | Not yet | Not yet |
 | Mark previous doses, certificate upload | FR-MYV-05 | Self-report via `POST /doses` exists; certificate upload not yet | Scan screen exists; upload not yet |
 | Find a clinic, compare clinic prices | FR-MYV-06 | Not yet | Not yet |
 | Book an appointment | FR-APT-01, FR-CVM-04 | Schema only | Not yet |
 | Download history | FR-MYV-07 | Not yet | Not yet |
-| Clinic offers vaccines from the catalogue | FR-CVM-01, 03 | Schema only | Not yet |
+| Clinic offers vaccines from the catalogue | FR-CVM-01, 03 | FR-CVM-01 done: `GET /clinics/{id}/vaccines` (own clinic only); products per offer (FR-CVM-03) not yet | Done: Clinic > Vaccines (search, offered / not offered filter); products not yet |
 | Inventory: lots, FEFO, expiry, recall, low stock | FR-INV-01 to 04 | Schema only | Not yet |
 | Administration from stock, next-dose reminder | FR-CVM-05, FR-INV-03 | Dose columns added; lot selection not yet | Clinic QR confirm exists; lot and product pick not yet |
 | Clinic vaccination overview | FR-CVM-06 | Not yet | Not yet |

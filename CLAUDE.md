@@ -255,12 +255,14 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   FR-APT, FR-NTF, FR-CAT) plus FR-SCH-05 to 10, UC-8. Data model in SRS section 5; open medical points to verify (TCV
   start, HPV programme, OPV-0, PCV timing, licensed brands, rabies regimens) in SRS 12.2. Today's Alerts screen is
   still sample data until FR-NTF-01 lands.
-- Release 2 progress (20 Dec, not pushed to Supabase cloud yet): catalogue + clinic stock/appointment tables
+- Release 2 progress (20 Dec, pushed to Supabase cloud): catalogue + clinic stock/appointment tables
   (migrations `20261220010000`, `...020000`), plan API (`/persons/{id}/vaccine-plan`), notifications API
   (`/notifications`, writer `app/services/notifications.py`, not yet called by the reminder job), and reference prices
   (`20261220030000_vaccine_pricing.sql`, `seed/pricing.py`: 39 pooled observations from the team's 20 Dec research, all
   unverified; `app/routers/admin_pricing.py`; public `GET /catalogue/vaccines/{code}/prices`; Admin > Vaccine prices tab
-  for finance and content reviewer; `tests/test_pricing.py`, `e2e/pricing.spec.ts`). Catalogue drafts (`include_drafts`)
+  for finance and content reviewer; `tests/test_pricing.py`, `e2e/pricing.spec.ts`). Clinic > Vaccines (FR-CVM-01/02, FR-PRC-05/06): `app/routers/clinic_offers.py`, clinic sets its own
+  price/fees per catalogue vaccine, history append-only, reference range read-only; `tests/test_clinic_offers.py`,
+  `e2e/clinic-vaccines.spec.ts`. Cloud migrations pushed and `--orgs-only` seeded on 20 Dec. Catalogue drafts (`include_drafts`)
   are admin-only. Done / not done per requirement: SRS 3.15.7.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 

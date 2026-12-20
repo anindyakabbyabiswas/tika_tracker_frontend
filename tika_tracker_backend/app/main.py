@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.config import get_settings
 from app.db import SessionLocal, engine
-from app.routers import (admin, admin_billing, admin_campaigns, admin_demo, admin_pricing, agency, assistant, auth, billing,
+from app.routers import (admin, admin_billing, admin_campaigns, admin_demo, admin_pricing, agency, clinic_offers, assistant, auth, billing,
                          catalogue, clinic, clinic_patients, consents, doses, employer, me, notifications, persons,
                          rabies, registration, relationships, reminders, scans, share_requests, vaccine_plan)
 
@@ -69,7 +69,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in settings.cors_origins.split(",") if o.strip()],
     allow_credentials=False,  # bearer tokens, no cookies
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -106,6 +106,7 @@ app.include_router(catalogue.router)
 app.include_router(vaccine_plan.router)
 app.include_router(notifications.router)
 app.include_router(admin_pricing.router)
+app.include_router(clinic_offers.router)
 
 
 @app.get("/health")
