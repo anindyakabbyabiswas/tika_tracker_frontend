@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Pencil, Search, Send, ShieldCheck, UserPlus, X } from 'lucide-react'
+import { AlertTriangle, Pencil, Search, Send, ShieldCheck, Syringe, UserPlus, X } from 'lucide-react'
+import { ConfirmDialog } from './ClinicScreen'
 import { Card } from '../components/Shell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -31,6 +32,7 @@ export function ClinicPatientsScreen() {
   const [ask, setAsk] = useState<{ name: string; phone: string } | null>(null)
   const [edit, setEdit] = useState<{ row: PatientRow; area: string; guardian_name: string; phone: string } | null>(null)
   const [busy, setBusy] = useState(false)
+  const [give, setGive] = useState<string | null>(null)   // Tika ID to give a vaccine to
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -57,6 +59,7 @@ export function ClinicPatientsScreen() {
       const r = await api<PatientCreated>('clinic', `/clinics/${clinicId}/patients`, { method: 'POST', body: JSON.stringify(body) })
       if (r.status === 'possible_duplicate') { setDups(r.candidates); return }
       notify(t(s.created, { id: r.patient?.tika_id ?? '' }, lang)); setReg(null); setDups([]); await load()
+      if (r.patient?.tika_id && reg.consent) setGive(r.patient.tika_id)   // walk-in: straight to the vaccine
     } catch (e) { setError(errorText(e, offline)) } finally { setBusy(false) }
   }
   const sendAsk = async () => {
@@ -97,7 +100,7 @@ export function ClinicPatientsScreen() {
           <label className="relative w-full sm:w-64"><span className="sr-only">{o.search}</span><Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground"/>
             <Input value={q} onChange={e => setQ(e.target.value)} placeholder={o.search} className="pl-8"/></label></div>
         <div className="table-wrap"><Table>
-          <TableHeader><TableRow><TableHead>{s.colPatient}</TableHead><TableHead className="hidden sm:table-cell">{s.colAge}</TableHead><TableHead>{s.colStatus}</TableHead><TableHead className="hidden lg:table-cell">{s.colPhone}</TableHead><TableHead className="w-24"><span className="sr-only">{o.edit}</span></TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>{s.colPatient}</TableHead><TableHead className="hidden sm:table-cell">{s.colAge}</TableHead><TableHead>{s.colStatus}</TableHead><TableHead className="hidden lg:table-cell">{s.colPhone}</TableHead><TableHead className="w-40"><span className="sr-only">{o.edit}</span></TableHead></TableRow></TableHeader>
           <TableBody>
             {rows.length === 0 && <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">{data.rows.length ? o.noMatch : o.empty}</TableCell></TableRow>}
             {rows.map(r => <TableRow key={r.tika_id}>
@@ -107,6 +110,7 @@ export function ClinicPatientsScreen() {
               <TableCell><div className="grid gap-1"><StatusBadge status={r.status}/><NextDoseText next={r.next}/></div></TableCell>
               <TableCell className="hidden lg:table-cell">{r.phone_masked ?? '—'}</TableCell>
               <TableCell><div className="flex justify-end gap-1">
+                <Button size="sm" variant="outline" aria-label={`${s.give}: ${r.name.en}`} title={s.give} onClick={() => setGive(r.tika_id)}><Syringe className="size-4"/><span className="ml-1 hidden md:inline">{s.give}</span></Button>
                 <Button size="sm" variant="ghost" aria-label={`${o.edit}: ${r.name.en}`} onClick={() => { setError(''); setEdit({ row: r, area: r.area ?? '', guardian_name: r.guardian_name ?? '', phone: '' }) }}><Pencil className="size-4"/></Button>
                 <RemoveButton label={r.name.en} onRemove={() => remove(`/clinics/${clinicId}/patients/${r.tika_id}`)}/></div></TableCell>
             </TableRow>)}
@@ -161,5 +165,6 @@ export function ClinicPatientsScreen() {
           <Input id="e-phone" inputMode="tel" placeholder="01XXXXXXXXX" maxLength={20} disabled={edit.row.has_account} value={edit.phone} onChange={e => setEdit(x => x && { ...x, phone: e.target.value })}/></Field>
       </>}
     </FormDialog>
+    {give && <ConfirmDialog tikaId={give} onClose={() => setGive(null)} onDone={() => { setGive(null); load() }}/>}
   </main>
 }

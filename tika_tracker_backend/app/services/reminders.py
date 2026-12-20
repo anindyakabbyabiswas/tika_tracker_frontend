@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import clock
+from app.schemas.common import LocalisedName
 from app.audit import audit
 from app.config import get_settings
 from app.models import Clinic, Course, Permission, Person, Reminder
@@ -196,6 +197,11 @@ def send_nudge(db: Session, p: Person, d, clinic_name: str, to_list: list[Person
 
 def send_confirmed(db: Session, p: Person, code: str, dose_no: int, on: date, clinic_name: str) -> int:
     v = vaccine_name(code)
+    if v.en == code:   # not in the schedule rules: a catalogue vaccine given by the clinic
+        from app.models import Vaccine
+        cat = db.get(Vaccine, code)
+        if cat:
+            v = LocalisedName(en=cat.name_en, bn=cat.name_bn)
     en = f"Tika Tracker: {_first(p.name_en)}'s {v.en} dose {dose_no} was given at {clinic_name} and is saved to the record."
     bn = f"টিকা ট্র্যাকার: {_first(p.name_bn)}-এর {v.bn} {_bn(dose_no)} নম্বর ডোজ {clinic_name}-এ দেওয়া হয়েছে এবং রেকর্ডে সংরক্ষিত।"
     now = clock.now(db)

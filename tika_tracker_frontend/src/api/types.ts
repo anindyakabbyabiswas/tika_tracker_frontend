@@ -22,7 +22,9 @@ export type PersonOut = {
 export type AlertRecipient = { tika_id: string | null; name_en: string | null; name_bn: string | null; role: 'first' | 'escalation' }
 export type ProfileOut = PersonOut & {
   status: PersonStatus; next: NextDose | null; doses: ScheduleItem[]; alert_recipients: AlertRecipient[]; access: AccessLevel; today: string
+  other_doses?: OtherDose[]
 }
+export interface OtherDose { vaccine_code: string; vaccine: LocalisedName; dose_no: number; date: string; source: string; product: string | null; batch: string | null }
 export type FamilyMember = PersonOut & {
   relation: Relation; is_caregiver_of_me: boolean; i_am_caregiver: boolean; access: AccessLevel
   generation: number; parents: string[]; spouse: string | null; status: PersonStatus; next: NextDose | null

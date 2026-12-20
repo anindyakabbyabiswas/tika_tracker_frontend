@@ -6,7 +6,7 @@ import { Kpi } from '../app/ui'
 import { useApp } from '../app/AppContext'
 import { useAuth } from '../app/AuthContext'
 import { api, ApiError } from '../api/client'
-import type { ClinicOverview, DosesOut, GiveLot, HandoffAnswerOut, HandoffRow, MeOut, NudgeOut, OverdueRow, ProfileOut } from '../api/types'
+import type { ClinicOverview, ClinicVaccineRow, ClinicVaccinesOut, DosesOut, GiveLot, HandoffAnswerOut, HandoffRow, MeOut, NudgeOut, OverdueRow, ProfileOut } from '../api/types'
 import { num, t } from '../i18n'
 
 const TIKA_ID = /TT-\d{4}-\d{4}/
@@ -144,13 +144,19 @@ function QrDialog({ onClose, onFound }: { onClose: () => void; onFound: (tikaId:
   </Dialog>
 }
 
-/** Loads the record as the clinic (audited, consent-checked) and confirms one open dose. */
-function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?: OverdueRow; onClose: () => void; onDone: () => void }) {
+/** Loads the record as the clinic (audited, consent-checked) and records one dose: either an open dose of the
+ *  national schedule, or any other catalogue vaccine the clinic gives (travel, private), numbered after earlier doses.
+ *  The vial comes from the clinic's own stock, earliest expiry first (FR-CVM-05). */
+export function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?: OverdueRow; onClose: () => void; onDone: () => void }) {
   const { d, lang, notify } = useApp()
   const s = d.clinicS
   const [p, setP] = useState<ProfileOut | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const [mode, setMode] = useState<'schedule' | 'other'>('schedule')
   const [pick, setPick] = useState('')
+  const [other, setOther] = useState('')
+  const [otherNo, setOtherNo] = useState('1')
+  const [catalogue, setCatalogue] = useState<ClinicVaccineRow[] | null>(null)
   const [date, setDate] = useState('')
   const [saving, setSaving] = useState(false)
   const [lots, setLots] = useState<GiveLot[] | null>(null)
@@ -159,36 +165,52 @@ function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?:
   const [site, setSite] = useState('')
   const clinicId = useAuth().account('clinic')?.clinic_id
   const want = row ? `${row.vaccine_code}|${row.dose_no}` : ''   // a string, so a list reload does not refetch
-  const code = pick.split('|')[0]
-
-  // FR-CVM-05: the lots this clinic may give for the picked vaccine, earliest expiry first; the first is suggested.
-  useEffect(() => {
-    if (!code || !clinicId) return
-    let stop = false
-    setLots(null); setLot('')
-    api<GiveLot[]>('clinic', `/clinics/${clinicId}/stock/give/${code}`).then(r => { if (!stop) { setLots(r); setLot(r[0]?.id ?? '') } }).catch(() => { if (!stop) setLots([]) })
-    return () => { stop = true }
-  }, [code, clinicId])
+  const code = mode === 'schedule' ? pick.split('|')[0] : other
 
   useEffect(() => {
     let stop = false
     api<ProfileOut>('clinic', `/persons/${tikaId}`).then(r => {
       if (stop) return
       setP(r); setDate(r.today)
-      const open = r.doses.filter(x => !x.given)
+      const open = r.doses.filter(x => !x.given && x.due_date)
       const first = (want && open.find(x => `${x.vaccine_code}|${x.dose_no}` === want)) || open.find(x => x.status === 'overdue' || x.status === 'due') || open[0]
       if (first) setPick(`${first.vaccine_code}|${first.dose_no}`)
+      else setMode('other')
     }).catch(e => { if (!stop) setErr(e instanceof ApiError && e.status === 404 ? s.cfNotFound : e instanceof ApiError ? e.message : s.offline) })
     return () => { stop = true }
   }, [tikaId, want, s])
 
+  // Other vaccines: the shared catalogue minus the schedule's own vaccines; this clinic's offers first.
+  useEffect(() => {
+    if (mode !== 'other' || catalogue || !clinicId) return
+    api<ClinicVaccinesOut>('clinic', `/clinics/${clinicId}/vaccines`).then(r => setCatalogue(r.rows)).catch(() => setCatalogue([]))
+  }, [mode, catalogue, clinicId])
+  const scheduleCodes = new Set(p?.doses.map(x => x.vaccine_code) ?? [])
+  const choices = (catalogue ?? []).filter(v => !scheduleCodes.has(v.code))
+    .sort((a, b) => Number(Boolean(b.offer?.active)) - Number(Boolean(a.offer?.active)) || a.name.en.localeCompare(b.name.en))
+  const pickOther = (c: string) => {
+    setOther(c)
+    const prev = (p?.other_doses ?? []).filter(x => x.vaccine_code === c).map(x => x.dose_no)
+    setOtherNo(String(prev.length ? Math.max(...prev) + 1 : 1))
+  }
+
+  // FR-CVM-05: the lots this clinic may give for the chosen vaccine, earliest expiry first; the first is suggested.
+  useEffect(() => {
+    if (!code || !clinicId) { setLots(null); setLot(''); return }
+    let stop = false
+    setLots(null); setLot('')
+    api<GiveLot[]>('clinic', `/clinics/${clinicId}/stock/give/${code}`).then(r => { if (!stop) { setLots(r); setLot(r[0]?.id ?? '') } }).catch(() => { if (!stop) setLots([]) })
+    return () => { stop = true }
+  }, [code, clinicId])
+
   const open = p ? p.doses.filter(x => !x.given && x.due_date) : []
   const name = p ? (lang === 'bn' ? p.name_bn : p.name_en) : row?.name[lang] ?? tikaId
+  const doseNo = mode === 'schedule' ? Number(pick.split('|')[1]) : Number(otherNo)
+  const ready = Boolean(p && code && date && doseNo >= (mode === 'schedule' ? 0 : 1) && doseNo <= 60)
   const save = async () => {
-    const dose = pick.split('|')[1]
     setSaving(true)
     try {
-      const r = await api<DosesOut>('clinic', '/doses', { method: 'POST', body: JSON.stringify({ tika_id: tikaId, source: 'clinic', doses: [{ vaccine_code: code, dose_no: Number(dose), date, lot_id: lot || null, route: route || null, site: site || null }] }) })
+      const r = await api<DosesOut>('clinic', '/doses', { method: 'POST', body: JSON.stringify({ tika_id: tikaId, source: 'clinic', doses: [{ vaccine_code: code, dose_no: doseNo, date, lot_id: lot || null, route: route || null, site: site || null }] }) })
       notify(r.saved ? t(s.cfDone, { name }, lang) : s.cfKept)
       onDone()
     } catch (e) { setErr(e instanceof ApiError ? e.message : s.offline); setSaving(false) }
@@ -198,17 +220,33 @@ function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?:
     <p>{t(s.cfSub, { name }, lang)} <small className="muted-copy">({tikaId})</small></p>
     {err && <div className="review-warning error" role="alert">{err}</div>}
     {!p && !err && <p className="muted-copy">{s.loading}</p>}
-    {p && open.length === 0 && <p className="muted-copy">{s.cfNone}</p>}
-    {p && open.length > 0 && <>
-      <label className="field-label" htmlFor="cf-dose">{s.cfDose}</label>
-      <select id="cf-dose" className="input" value={pick} onChange={e => setPick(e.target.value)}>{open.map(x => <option key={`${x.vaccine_code}|${x.dose_no}`} value={`${x.vaccine_code}|${x.dose_no}`}>{x.vaccine[lang]} · {x.label} · {x.status === 'overdue' ? s.cfOverdue : t(s.cfDue, { date: x.due_date ?? '' }, lang)}</option>)}</select>
+    {p && <>
+      <div className="filter-chips" role="group" aria-label={s.cfDose}>
+        <button className={mode === 'schedule' ? 'active' : ''} aria-pressed={mode === 'schedule'} onClick={() => setMode('schedule')}>{s.cfModeSchedule}</button>
+        <button className={mode === 'other' ? 'active' : ''} aria-pressed={mode === 'other'} onClick={() => setMode('other')}>{s.cfModeOther}</button>
+      </div>
+      {mode === 'schedule' && (open.length === 0 ? <p className="muted-copy">{s.cfNone}</p> : <>
+        <label className="field-label" htmlFor="cf-dose">{s.cfDose}</label>
+        <select id="cf-dose" className="input" value={pick} onChange={e => setPick(e.target.value)}>{open.map(x => <option key={`${x.vaccine_code}|${x.dose_no}`} value={`${x.vaccine_code}|${x.dose_no}`}>{x.vaccine[lang]} · {x.label} · {x.status === 'overdue' ? s.cfOverdue : t(s.cfDue, { date: x.due_date ?? '' }, lang)}</option>)}</select>
+      </>)}
+      {mode === 'other' && <>
+        <label className="field-label" htmlFor="cf-other">{s.cfOtherVaccine}</label>
+        <select id="cf-other" className="input" value={other} disabled={!catalogue} onChange={e => pickOther(e.target.value)}>
+          <option value="" disabled>{catalogue ? '—' : s.loading}</option>
+          {choices.map(v => <option key={v.code} value={v.code}>{v.name[lang]}{v.offer?.active ? ` · ${s.cfOffered}` : ''}</option>)}</select>
+        <small className="muted-copy">{s.cfOtherHint}</small>
+        <label className="field-label" htmlFor="cf-otherno">{s.cfDoseNo}</label>
+        <input id="cf-otherno" className="input" type="number" min={1} max={20} value={otherNo} onChange={e => setOtherNo(e.target.value)}/>
+      </>}
       <label className="field-label" htmlFor="cf-date">{s.cfDate}</label>
       <input id="cf-date" className="input" type="date" max={p.today} value={date} onChange={e => setDate(e.target.value)}/>
-      <label className="field-label" htmlFor="cf-lot">{s.cfLot}</label>
-      <select id="cf-lot" className="input" value={lot} disabled={lots === null} onChange={e => setLot(e.target.value)}>
-        {(lots ?? []).map(l => <option key={l.id} value={l.id}>{l.brand} · {l.lot_no} · {t(s.cfLeft, { n: num(l.balance, lang), date: l.expires_on }, lang)}</option>)}
-        <option value="">{s.cfNoStock}</option></select>
-      <small className="muted-copy">{lots && lots.length === 0 ? s.cfNoLots : s.cfLotHint}</small>
+      {code && <>
+        <label className="field-label" htmlFor="cf-lot">{s.cfLot}</label>
+        <select id="cf-lot" className="input" value={lot} disabled={lots === null} onChange={e => setLot(e.target.value)}>
+          {(lots ?? []).map(l => <option key={l.id} value={l.id}>{l.brand} · {l.lot_no} · {t(s.cfLeft, { n: num(l.balance, lang), date: l.expires_on }, lang)}</option>)}
+          <option value="">{s.cfNoStock}</option></select>
+        <small className="muted-copy">{lots && lots.length === 0 ? s.cfNoLots : s.cfLotHint}</small>
+      </>}
       <div className="grid grid-cols-2 gap-2">
         <div><label className="field-label" htmlFor="cf-route">{s.cfRoute}</label>
           <select id="cf-route" className="input" value={route} onChange={e => setRoute(e.target.value)}><option value="">—</option>
@@ -219,7 +257,7 @@ function ConfirmDialog({ tikaId, row, onClose, onDone }: { tikaId: string; row?:
       </div>
     </>}
     <div className="modal-actions"><button className="btn outline" onClick={onClose}>{s.cfCancel}</button>
-      <button className="btn primary" disabled={!p || !pick || !date || saving} onClick={save}>{saving ? s.cfSaving : <>{s.cfConfirm} <Check size={15}/></>}</button></div>
+      <button className="btn primary" disabled={!ready || saving} onClick={save}>{saving ? s.cfSaving : <>{s.cfConfirm} <Check size={15}/></>}</button></div>
   </Dialog>
 }
 

@@ -110,3 +110,35 @@ def test_receive_waste_and_audit(client, fresh_seed):
     with SessionLocal() as db:
         acts = db.scalars(select(AuditLog.action).where(AuditLog.action.like("stock.%"))).all()
     assert acts.count("stock.received") == 2 and acts.count("stock.wasted") == 1
+
+
+def test_clinic_gives_a_vaccine_outside_the_schedule(client, fresh_seed):
+    """A clinic records any catalogue vaccine (here typhoid conjugate, not in the rules file) for an existing patient;
+    it shows on the record under other_doses and the family gets the catalogue name in the SMS."""
+    from app.db import SessionLocal
+    from app.models import Reminder
+    h = auth(PHONES["clinic"])
+    today = _today(client).isoformat()
+    r = client.post("/doses", headers=h, json={"tika_id": RAFI, "source": "clinic", "doses": [
+        {"vaccine_code": "TCV", "dose_no": 1, "date": today, "route": "IM", "site": "left_thigh"}]})
+    assert r.status_code == 200 and r.json()["saved"] == 1, r.text
+    other = client.get(f"/persons/{RAFI}", headers=h).json()["other_doses"]
+    assert [(o["vaccine_code"], o["dose_no"]) for o in other] == [("TCV", 1)]
+    assert other[0]["vaccine"]["en"] == "Typhoid conjugate vaccine"
+    with SessionLocal() as db:
+        sms = db.scalar(select(Reminder).where(Reminder.kind == "confirmed", Reminder.vaccine_code == "TCV"))
+        assert "Typhoid conjugate vaccine" in sms.body_en
+
+
+def test_outside_schedule_rules(client):
+    h = auth(PHONES["clinic"])
+    today = _today(client).isoformat()
+    bad = client.post("/doses", headers=h, json={"tika_id": RAFI, "source": "clinic",
+                                                  "doses": [{"vaccine_code": "TCV", "dose_no": 0, "date": today}]})
+    assert bad.status_code == 422
+    unknown = client.post("/doses", headers=h, json={"tika_id": RAFI, "source": "clinic",
+                                                      "doses": [{"vaccine_code": "NOPE", "dose_no": 1, "date": today}]})
+    assert unknown.status_code == 422
+    fam = client.post("/doses", headers=auth(PHONES["rina"]), json={"tika_id": RAFI, "source": "self_report",
+                                                                     "doses": [{"vaccine_code": "TCV", "dose_no": 1, "date": today}]})
+    assert fam.status_code == 422     # families stay on the national schedule

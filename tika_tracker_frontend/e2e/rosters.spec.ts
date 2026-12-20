@@ -53,6 +53,9 @@ test('clinic registers a walk-in, and a second entry is caught as a possible dup
   }
   await fill()
   await expect(page.getByText(/Registered\. Tika ID/)).toBeVisible()
+  // A new walk-in goes straight to "give a vaccine"; close it here (covered in clinic-stock.spec.ts).
+  await expect(page.getByRole('heading', { name: 'Dose given today?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByRole('row', { name: new RegExp(`Sabina Test ${t}`) })).toBeVisible()
   const d = await fill()
   await expect(d.getByRole('heading', { name: 'Is this the same person?' })).toBeVisible()

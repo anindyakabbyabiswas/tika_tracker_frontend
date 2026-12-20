@@ -1,7 +1,7 @@
 """Person profile responses. Never include NID/BRN hashes or the phone number."""
 from datetime import date
 
-from app.schemas.common import AccessLevel, AlertRole, ApiModel, PersonStatus, Sex, TikaId
+from app.schemas.common import AccessLevel, AlertRole, ApiModel, LocalisedName, PersonStatus, Sex, TikaId
 from app.schemas.schedule import NextDoseOut, ScheduleItemOut
 
 
@@ -24,11 +24,23 @@ class PersonOut(ApiModel):
     area: str | None
 
 
+class OtherDoseOut(ApiModel):
+    """A dose of a vaccine outside the national schedule (given by a clinic from the catalogue)."""
+    vaccine_code: str
+    vaccine: LocalisedName
+    dose_no: int
+    date: date
+    source: str
+    product: str | None = None
+    batch: str | None = None
+
+
 class ProfileOut(PersonOut):
     """GET /persons/{tika_id}: who the person is, their doses, and who gets alerts (section 6.1 Person profile)."""
     status: PersonStatus
     next: NextDoseOut | None
     doses: list[ScheduleItemOut]
+    other_doses: list[OtherDoseOut] = []
     alert_recipients: list[AlertRecipientOut]
     access: AccessLevel
     today: date  # demo clock's date

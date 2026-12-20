@@ -29,7 +29,11 @@ export function PersonProfileScreen() {
       {loading && person.doses.length === 0 && <p className="muted-copy">{d.profileS.loading}</p>}
       {!loading && person.doses.length === 0 && <p className="muted-copy">{d.profileS.noDoses}</p>}
       {person.doses.map((dose, i) => <div className={`timeline-row ${dose.status === 'missed' ? 'overdue' : dose.status}`} key={i}><div className="timeline-mark">{dose.status === 'done' ? <Check size={13}/> : <Clock3 size={13}/>}</div><div className="timeline-details"><div className="dose-head"><b>{dose.vaccine}</b><span className={`status-tag ${TAG[dose.status]}`}>{doseTag(dose)}</span></div><span>{dose.dose}{dose.date ? ` · ${dose.date}` : ''}</span>{dose.place && <small><MapPin size={12}/>{dose.place}</small>}</div></div>)}
-    </Card></div>
+    </Card>
+    {profile?.other_doses && profile.other_doses.length > 0 && <>
+      <div className="section-row"><h2>{d.profileS.otherVaccines}</h2></div>
+      <Card className="timeline-card">{profile.other_doses.map((o, i) => <div className="timeline-row done" key={i}><div className="timeline-mark"><Check size={13}/></div><div className="timeline-details"><div className="dose-head"><b>{lang === 'bn' ? o.vaccine.bn : o.vaccine.en}</b><span className="status-tag good">{d.doseStatus.given}</span></div><span>{d.profileS.doseN.replace('{n}', String(o.dose_no))} · {o.date}</span>{(o.product || o.batch) && <small>{[o.product, o.batch].filter(Boolean).join(' · ')}</small>}</div></div>)}</Card>
+    </>}</div>
     <aside className="profile-side"><Card className="alert-people"><div className="side-card-title"><span className="quick-icon blue-bg"><Bell size={16}/></span><b>{d.profileS.whoGetsAlerts}</b></div>
       {recipients.map((r, i) => <div className="alert-person" key={i}><span className={`person-avatar mini ${i ? 'lavender' : ''}`}>{initials(r.name)}</span><span><b>{r.name}</b><small>{r.role === 'first' ? d.profileS.firstReminder : d.profileS.ifMissed}</small></span><CheckCircle2 size={17} className="check-green"/></div>)}
       <button className="link-button" onClick={() => go('adult')}>{d.profileS.manageAlerts} <ArrowRight size={14}/></button></Card>

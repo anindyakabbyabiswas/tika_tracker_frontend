@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import clock
-from app.models import Course, Dose, Person
+from app.models import Course, Dose, Person, Vaccine
 from app.rules.engine import load_rules
 
 
@@ -41,11 +41,23 @@ def _course_for(db: Session, person: Person, code: str, on: date) -> Course | No
 
 def save_doses(db: Session, person: Person, doses: list, source: str, confirmed_by=None) -> list[tuple[str, int, str]]:
     allowed, today = vaccine_doses(), clock.today(db)
+    # A clinic may also record any active catalogue vaccine outside the national schedule (a travel or private
+    # vaccine): dose numbers 1-20, not checked against a schedule because there is none. Families stay on the schedule.
+    extra = set()
+    if source == "clinic":
+        codes = {d.vaccine_code for d in doses} - set(allowed)
+        if codes:
+            extra = set(db.scalars(select(Vaccine.code).where(Vaccine.code.in_(codes), Vaccine.active.is_(True))))
     for d in doses:
+        if d.vaccine_code in extra:
+            if not 1 <= d.dose_no <= 20:
+                raise HTTPException(422, f"{d.vaccine_code}: dose number must be 1 to 20")
+            continue
         if d.vaccine_code not in allowed:
             raise HTTPException(422, f"Unknown vaccine: pick one from the list ({d.vaccine_code})")
         if d.dose_no not in allowed[d.vaccine_code]:
             raise HTTPException(422, f"{d.vaccine_code} has no dose {d.dose_no}")
+    for d in doses:
         if d.date > today or d.date < person.dob:
             raise HTTPException(422, "A dose date must be between the date of birth and today")
     results = []
