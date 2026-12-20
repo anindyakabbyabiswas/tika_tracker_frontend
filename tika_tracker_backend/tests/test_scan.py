@@ -170,13 +170,15 @@ def test_opv_birth_dose_zero_is_accepted_but_not_made_up_doses(client, fresh_see
     """The rules file numbers the OPV birth dose 0: it can be saved; a dose number the rules do not list cannot."""
     from tests.conftest import auth
     from seed.seed import PHONES
+    with db() as s:
+        birth = s.scalar(select(Person.dob).where(Person.tika_id == RAFI))
     h = auth(PHONES["rina"])
-    ok = client.post("/doses", json={"tika_id": "TT-2017-0834", "source": "scan",
-                                     "doses": [{"vaccine_code": "OPV", "dose_no": 0, "date": "2017-08-20"}]}, headers=h)
+    ok = client.post("/doses", json={"tika_id": RAFI, "source": "scan",
+                                     "doses": [{"vaccine_code": "OPV", "dose_no": 0, "date": str(birth)}]}, headers=h)
     assert ok.status_code == 200, ok.text
     for code, n in (("OPV", 4), ("PENTA", 0), ("BCG", 2)):
-        bad = client.post("/doses", json={"tika_id": "TT-2017-0834", "source": "scan",
-                                          "doses": [{"vaccine_code": code, "dose_no": n, "date": "2018-01-10"}]}, headers=h)
+        bad = client.post("/doses", json={"tika_id": RAFI, "source": "scan",
+                                          "doses": [{"vaccine_code": code, "dose_no": n, "date": str(birth + timedelta(days=90))}]}, headers=h)
         assert bad.status_code == 422, (code, n)
     v = {x["code"]: x for x in client.get("/vaccines").json()}
     assert (v["OPV"]["min_dose"], v["OPV"]["max_dose"]) == (0, 3) and v["PENTA"]["min_dose"] == 1

@@ -17,10 +17,10 @@ def engine():
         local = any(h in url for h in ("localhost", "127.0.0.1", "@/", "///"))
         _engine = create_engine(
             url,
-            pool_pre_ping=True,
+            pool_pre_ping=False,
             pool_size=5,
             max_overflow=5,
-            pool_recycle=1800,
+            pool_recycle=300,
             connect_args={
                 # Supabase poolers do not support server-side prepared statements reliably.
                 "prepare_threshold": None,
@@ -45,6 +45,8 @@ def reset_engine() -> None:
     if _engine is not None:
         _engine.dispose()
     _engine, _Session = None, None
+    from app import clock
+    clock.clear_cache()
 
 
 def SessionLocal() -> Session:

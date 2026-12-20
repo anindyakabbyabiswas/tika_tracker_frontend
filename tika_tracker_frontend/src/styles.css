@@ -204,3 +204,5 @@ table{min-width:0}.clinic-table th:nth-child(2),.clinic-table td:nth-child(2),.c
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}@media(max-width:560px){.form-grid{grid-template-columns:1fr}}
 /* Admin tabs and filter chips wrap on narrow screens instead of widening the page. */
 .admin-tabs,.admin-stack .filter-chips{flex-wrap:wrap}.admin-stack .search-field{max-width:100%}
+/* Sortable table header button (FR-CLN-02) */
+.sort-header{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:pointer}.sort-header:hover{color:#1b6fd1}

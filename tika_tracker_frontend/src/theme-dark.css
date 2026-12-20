@@ -421,3 +421,4 @@
 :root[data-theme="dark"] .campaign-table td small{color:hsl(205,12%,77.7%)}
 :root[data-theme="dark"] .cell-note{color:hsl(207,15%,72.0%)}
 :root[data-theme="dark"] .cell-note a{color:hsl(212,77%,62.3%)}
+:root[data-theme="dark"] .sort-header:hover{color:hsl(212,77%,62.3%)}

@@ -256,24 +256,28 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   clinic vaccination overview (FR-CVM-06). Full status: SRS 3.15.7. Data model in SRS section 5; open medical points to verify (TCV
   start, HPV programme, OPV-0, PCV timing, licensed brands, rabies regimens) in SRS 12.2. Today's Alerts screen is
   still sample data until FR-NTF-01 lands.
-- Release 2 progress (20 Dec, pushed to Supabase cloud): catalogue + clinic stock/appointment tables
+- Must-check fixes (21 Dec, verified end to end: `pytest` 318 passed, Playwright E2E 25/25 passed): fixed stale
+  DOB-dependent dates in `tests/test_scan.py`; added overdue column sort toggle in `ClinicScreen.tsx` (`FR-CLN-02`);
+  added `.github/workflows/ci.yml` (`NFR-MNT-02`: Postgres + pgvector `pytest -q` and frontend `npm run build`);
+  reduced API latency (`NFR-PERF-02`: `pool_pre_ping=False` with `pool_recycle=300`, 3 s remote demo-clock cache cleared
+  on `advance`/`reset`/`reset_engine`, reused owner `Permission` query in `GET /persons/{tika_id}`; measured on port
+  `8000` to Mumbai: `/me/family` 542 ms, profile 601 ms, schedule 588 ms); moved Account, Clinic chart/map, and Demo
+  guide strings into `src/i18n.ts` (`NFR-USE-01`). Backend runs on port **8000** by default (8001 is only for the local
+  Playwright E2E stack).
+- Release 2, 20–21 Dec (pushed to Supabase cloud, `--orgs-only` seeded): catalogue + clinic stock/appointment tables
   (migrations `20261220010000`, `...020000`), plan API (`/persons/{id}/vaccine-plan`), notifications API
   (`/notifications`, writer `app/services/notifications.py`, not yet called by the reminder job), and reference prices
-  (`20261220030000_vaccine_pricing.sql`, `seed/pricing.py`: 39 pooled observations from the team's 20 Dec research, all
-  unverified; `app/routers/admin_pricing.py`; public `GET /catalogue/vaccines/{code}/prices`; Admin > Vaccine prices tab
-  for finance and content reviewer; `tests/test_pricing.py`, `e2e/pricing.spec.ts`). Clinic > Vaccines (FR-CVM-01/02, FR-PRC-05/06): `app/routers/clinic_offers.py`, clinic sets its own
-  price/fees per catalogue vaccine, history append-only, reference range read-only; `tests/test_clinic_offers.py`,
-  `e2e/clinic-vaccines.spec.ts`. Cloud migrations pushed and `--orgs-only` seeded on 20 Dec.
-  Clinic > Stock + give from stock (FR-INV-01..04, FR-CVM-05): `app/routers/clinic_stock.py`, `app/services/stock.py`
-  (balance = sum of append-only `stock_txn`; FEFO; expired/recalled lots refused with 409); the dashboard confirm dialog
-  sends `lot_id`/route/site with `POST /doses`. Demo lots for Ward 7 in `seed/stock.py` (synthetic lot numbers; one
-  expiring, one expired, flu low). Each stage rehearsal of UC-5 with a lot uses one Verorab vial: reseed or receive more.
-  Clinics also give any active catalogue vaccine outside the schedule (dialog 'Another vaccine'; Patients > Give vaccine,
-  also opened right after a walk-in registers); shown to families as 'Other vaccines given'. Families stay on the schedule. Catalogue drafts (`include_drafts`)
-  are admin-only. Done / not done per requirement: SRS 3.15.7.
-- Release 2, 21 Dec, built and pushed: clinic offers with own prices and history (FR-CVM-01/02, FR-PRC-05/06), clinic stock
-  by lot with expiry, wastage and recall (FR-INV-01 to 04), giving a dose from stock (FR-CVM-05), and giving any catalogue
-  vaccine outside the schedule to an existing or new patient (dialog 'Another vaccine'; Patients > Give vaccine).
+  (`20261220030000_vaccine_pricing.sql`, `seed/pricing.py`: 39 pooled unverified observations,
+  `app/routers/admin_pricing.py`, public `GET /catalogue/vaccines/{code}/prices`, Admin > Vaccine prices tab;
+  `tests/test_pricing.py`, `e2e/pricing.spec.ts`). Clinic > Vaccines (FR-CVM-01/02, FR-PRC-05/06:
+  `app/routers/clinic_offers.py`, append-only price history, read-only reference range; `tests/test_clinic_offers.py`,
+  `e2e/clinic-vaccines.spec.ts`). Clinic > Stock + give from stock (FR-INV-01..04, FR-CVM-05:
+  `app/routers/clinic_stock.py`, `app/services/stock.py`, balance = sum of append-only `stock_txn`, FEFO, expired/recalled
+  lots refused with 409; demo lots for Ward 7 in `seed/stock.py`, synthetic lot numbers — each stage rehearsal of UC-5
+  with a lot uses one Verorab vial, so reseed or receive more). Clinics also give any active catalogue vaccine outside
+  the schedule (dialog 'Another vaccine'; Patients > Give vaccine, also opened right after a walk-in registers); shown
+  to families as 'Other vaccines given'. Families stay on the schedule. Catalogue drafts (`include_drafts`) are
+  admin-only. Done / not done per requirement: SRS 3.15.7.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout
