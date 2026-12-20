@@ -39,7 +39,8 @@ PHONES = {"rina": "01700000001", "karim": "01700000002", "abdul": "01700000003",
           "morsheda": "01700000010"}
 
 # Tables wiped on reseed. audit_log is append-only and kept; kb_* and assistant_log are kept too.
-WIPE = ["notification", "appointment", "clinic_session", "stock_txn", "stock_lot", "clinic_vaccine_product", "clinic_vaccine",
+WIPE = ["price_observation", "price_source", "vaccine_price_research", "clinic_price_history",
+        "notification", "appointment", "clinic_session", "stock_txn", "stock_lot", "clinic_vaccine_product", "clinic_vaccine",
         "vaccine_plan", "catalogue_change", "vaccine_source", "vaccine_antigen", "vaccine_product", "source", "vaccine_request", "vaccine", "disease",
         "org_member", "payment", "invoice", "subscription", "plan", "admin_user", "verification_decision", "org_document", "organization", "demo_sim_registry", "handoff", "campaign_flag", "campaign", "reminder", "travel_member", "travel_group", "dose", "course",
         "consent", "permission", "relationship", "otp", "account", "person", "agency", "clinic", "app_setting"]
@@ -588,11 +589,13 @@ def seed(db: Session) -> dict:
                     age_min_days=0, age_max_days=1825, area=WARD,
                     start_date=today + timedelta(days=3), end_date=today + timedelta(days=5)))
     from seed.catalogue import seed_catalogue
+    from seed.pricing import seed_pricing
     cat = seed_catalogue(db)
+    prices = seed_pricing(db)
     rosters = seed_rosters(db)
     db.commit()
     return {"today": today.isoformat(), "household": 6, "ward_patients": len(WARD_NAMES),
-            "overdue_children": overdue_count, "travellers": len(travellers) + 1, **rosters, **cat}
+            "overdue_children": overdue_count, "travellers": len(travellers) + 1, **rosters, **cat, **prices}
 
 
 if __name__ == "__main__":
@@ -600,10 +603,11 @@ if __name__ == "__main__":
     with SessionLocal() as session:
         if "--orgs-only" in sys.argv:  # adds missing demo organisations, plans, admin roles; wipes nothing
             from seed.catalogue import seed_catalogue
+            from seed.pricing import seed_pricing
             print({"organizations_added": seed_organizations(session), **seed_billing(session),
                    "traveller_phones_added": backfill_traveller_phones(session),
                    "demo_accounts_ready": seed_accounts(session), **seed_rosters(session),
-                   **seed_catalogue(session)})
+                   **seed_catalogue(session), **seed_pricing(session)})
             session.commit()
         else:
             print(seed(session))

@@ -198,3 +198,9 @@ table{min-width:0}.clinic-table th:nth-child(2),.clinic-table td:nth-child(2),.c
 @media (max-width:480px){.topbar{padding:0 12px}.topbar .header-right{gap:8px}.brand>span:last-child{display:none}}
 
 .kpi-grid.three{grid-template-columns:repeat(3,1fr)}
+/* Admin > Vaccine prices (SRS 3.15.6) */
+.cell-note{display:block;font-size:10.5px;color:#8798a6;margin-top:4px;white-space:normal;max-width:340px}.cell-note.wrap{line-height:1.45}.cell-note a{color:#1b6fd1}
+.price-table td{vertical-align:top}.price-table td small{display:block;margin-top:4px}.row-muted td{opacity:.55}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}@media(max-width:560px){.form-grid{grid-template-columns:1fr}}
+/* Admin tabs and filter chips wrap on narrow screens instead of widening the page. */
+.admin-tabs,.admin-stack .filter-chips{flex-wrap:wrap}.admin-stack .search-field{max-width:100%}

@@ -164,3 +164,22 @@ export type ShareRequest = {
   id: string; org_name: string; org_type: 'clinic' | 'employer' | 'agency'; kind: 'employee' | 'client' | 'patient'; name_given: string
   group_label: string | null; departs: string | null; created_at: string; choices: ShareChoice[]
 }
+
+// ---------- reference vaccine prices (SRS 3.15.6, FR-PRC-01..04) ----------
+export type PriceType = 'govt_funded' | 'govt_procurement' | 'private_retail' | 'hospital' | 'clinic' | 'wholesale' | 'manufacturer_listed' | 'unclassified'
+export type PriceVerification = 'unverified' | 'verified' | 'disputed' | 'withdrawn'
+export type PriceAvailability = 'available' | 'unavailable' | 'unknown'
+export type ManualResearchStatus = 'not_researched' | 'not_found_bd' | 'not_marketed_bd' | 'govt_programme_only' | 'specialised_channel'
+export type ResearchStatus = 'verified' | 'observed_unverified' | ManualResearchStatus
+export type PriceSourceOut = { id: string; name: string; url: string | null; kind: string }
+export type PriceObservation = {
+  id: string; vaccine_code: string; product_id: string | null; brand_label: string; formulation_note: string | null
+  mapping_status: 'confirmed' | 'to_verify'; price_type: PriceType; currency: 'BDT'; price_min: number; price_max: number
+  unit: 'dose' | 'pack' | 'unknown'; pack_size: number | null; includes_admin_fee: 'yes' | 'no' | 'unknown'
+  source: PriceSourceOut | null; source_url: string | null; source_note: string | null; observed_on: string
+  availability: PriceAvailability; verification: PriceVerification; verified_at: string | null; verification_note: string | null
+  valid_from: string | null; valid_until: string | null
+}
+export type VaccinePrices = { vaccine_code: string; vaccine: LocalisedName; research_status: ResearchStatus; research_note: string | null; observations: PriceObservation[]; disclaimer: string }
+export type PricingOverviewRow = { vaccine_code: string; vaccine: LocalisedName; catalogue_status: 'draft' | 'approved' | 'archived'; research_status: ResearchStatus; research_note: string | null; observations: number; verified: number; unverified: number; disputed: number; mapping_to_verify: number }
+export type PricingOverview = { vaccines: number; with_observations: number; without_observations: number; observations: number; verified: number; rows: PricingOverviewRow[] }

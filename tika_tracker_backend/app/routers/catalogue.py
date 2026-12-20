@@ -9,10 +9,13 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import Actor, current_actor
-from app.models import Disease, Source, Vaccine, VaccineAntigen, VaccineProduct, VaccineSource
+from app.models import (Disease, PriceObservation, Source, Vaccine, VaccineAntigen, VaccinePriceResearch,
+                        VaccineProduct, VaccineSource)
 from app.schemas.catalogue import (AntigenOut, BdClass, CatalogueOut, Category, DiseaseOut, ProductOut, SourceOut,
                                    VaccineDetailOut, VaccineListOut)
 from app.schemas.common import LocalisedName
+from app.schemas.pricing import VaccinePricesOut
+from app.services.pricing import observation_out, research_status, sort_key, sources_by_id
 
 
 router = APIRouter(tags=["catalogue"])
@@ -22,18 +25,23 @@ def _ln(en: str, bn: str) -> LocalisedName:
     return LocalisedName(en=en, bn=bn)
 
 
+def _drafts_allowed(actor: Actor, include_drafts: bool) -> bool:
+    """Drafts are unreviewed medical content (FR-VAC-06): only admin accounts may see them."""
+    return include_drafts and actor.account.role == "admin"
+
+
 @router.get("/catalogue/vaccines", response_model=CatalogueOut)
 def list_vaccines(q: str | None = None,
                   disease: str | None = None,
                   category: Category | None = None,
                   bd_class: BdClass | None = None,
                   include_drafts: bool = False,
-                  _: Actor = Depends(current_actor),
+                  actor: Actor = Depends(current_actor),
                   db: Session = Depends(get_db)):
     """FR-VAC-10: browse the catalogue. The disease filter accepts a disease code; search runs over English and Bangla
     names and the abbreviation. `include_drafts` is a convenience for admin UIs: non-admins still never see drafts."""
     stmt = select(Vaccine).where(Vaccine.active.is_(True))
-    if not include_drafts:
+    if not _drafts_allowed(actor, include_drafts):
         stmt = stmt.where(Vaccine.status == "approved")
     if category:
         stmt = stmt.where(Vaccine.category == category)
@@ -72,7 +80,7 @@ def get_vaccine(code: str,
     v = db.get(Vaccine, code)
     if v is None or not v.active:
         raise HTTPException(404, "Vaccine not found")
-    if v.status != "approved" and not include_drafts:
+    if v.status != "approved" and not _drafts_allowed(actor, include_drafts):
         raise HTTPException(404, "Vaccine not found")
     antigens = db.scalars(select(VaccineAntigen).where(VaccineAntigen.vaccine_code == code)).all()
     diseases = {d.code: d for d in db.scalars(select(Disease).where(Disease.code.in_([a.disease_code for a in antigens]))).all()}
@@ -103,6 +111,23 @@ def get_vaccine(code: str,
                            country=srcs[l.source_id].country, field_group=l.field_group)
                  for l in links if l.source_id in srcs],
     )
+
+
+@router.get("/catalogue/vaccines/{code}/prices", response_model=VaccinePricesOut)
+def vaccine_prices(code: str, actor: Actor = Depends(current_actor), db: Session = Depends(get_db)):
+    """FR-PRC-02/03: reference price observations for one vaccine, each with its own source and verification
+    status. Same visibility as the vaccine (drafts: admins only). Withdrawn observations are hidden."""
+    v = db.get(Vaccine, code)
+    if v is None or not v.active or (v.status != "approved" and actor.account.role != "admin"):
+        raise HTTPException(404, "Vaccine not found")
+    obs = db.scalars(select(PriceObservation).where(PriceObservation.vaccine_code == code)).all()
+    research = db.get(VaccinePriceResearch, code)
+    live = sorted((o for o in obs if o.verification != "withdrawn"), key=sort_key)
+    srcs = sources_by_id(db, live)
+    return VaccinePricesOut(vaccine_code=code, vaccine=_ln(v.name_en, v.name_bn),
+                            research_status=research_status(list(obs), research),
+                            research_note=research.note if research else None,
+                            observations=[observation_out(o, srcs) for o in live])
 
 
 @router.get("/catalogue/diseases", response_model=list[DiseaseOut])

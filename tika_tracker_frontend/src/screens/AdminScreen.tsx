@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Banknote, Building2, CheckCircle2, FileText, Gift, Hourglass, Megaphone, MessageCircleQuestion, RotateCcw, Search, Send, ShieldCheck, WifiOff, X } from 'lucide-react'
+import { Banknote, Building2, CheckCircle2, FileText, Gift, Hourglass, Megaphone, MessageCircleQuestion, Plus, RotateCcw, Search, Send, ShieldCheck, Syringe, Tags, WifiOff, X } from 'lucide-react'
 import { Card } from '../components/Shell'
 import { Kpi } from '../app/ui'
 import { useApp } from '../app/AppContext'
 import { useAuth } from '../app/AuthContext'
 import { api, apiBlob, ApiError, type Session } from '../api/client'
-import type { AdminOverview, AdminRole, CampaignArea, CampaignCreated, CampaignOut, CampaignPreview, CampaignStatus, Vaccine, GrantReason, InvoiceOut, OrgOut, OrgStatus, PayMethod, PaymentRow, PersonFound, PlanCode, PlanOut, SubState, SubscriptionOut } from '../api/types'
-import { num, t } from '../i18n'
+import type { AdminOverview, AdminRole, CampaignArea, CampaignCreated, CampaignOut, CampaignPreview, CampaignStatus, Vaccine, GrantReason, InvoiceOut, OrgOut, OrgStatus, PayMethod, PaymentRow, PersonFound, PlanCode, PlanOut, SubState, SubscriptionOut, ManualResearchStatus, PriceAvailability, PriceObservation, PriceSourceOut, PriceType, PriceVerification, PricingOverview, ResearchStatus, VaccinePrices } from '../api/types'
+import { num, t, type Language as Lang } from '../i18n'
 import { dateText, PlanBadge, price, stateTag } from './BillingScreen'
 
-type Tab = 'overview' | 'orgs' | 'people' | 'plans' | 'payments' | 'campaigns'
+type Tab = 'overview' | 'orgs' | 'people' | 'plans' | 'payments' | 'campaigns' | 'pricing'
 /** FR-ADM-01: each role sees only its own screens (the API enforces the same split). */
 const TABS: Record<AdminRole, Tab[]> = {
-  super_admin: ['overview', 'orgs', 'people', 'plans', 'payments', 'campaigns'], verification_officer: ['overview', 'orgs', 'people'],
-  finance_officer: ['overview', 'people', 'plans', 'payments'], content_reviewer: ['overview', 'campaigns'],
+  super_admin: ['overview', 'orgs', 'people', 'plans', 'payments', 'campaigns', 'pricing'], verification_officer: ['overview', 'orgs', 'people'],
+  finance_officer: ['overview', 'people', 'plans', 'payments', 'pricing'], content_reviewer: ['overview', 'campaigns', 'pricing'],
 }
 const ORG_PLAN: Record<OrgOut['type'], PlanCode> = { clinic: 'clinic', employer: 'employer', agency: 'pilgrimage' }
 const REASONS: GrantReason[] = ['pilot', 'demo', 'ngo_sponsor', 'telco_sponsor', 'hardship', 'partner']
@@ -37,6 +37,7 @@ export function AdminScreen() {
     {current === 'plans' && <PlansTab who={who}/>}
     {current === 'payments' && <PaymentsTab who={who}/>}
     {current === 'campaigns' && <CampaignsTab who={who}/>}
+    {current === 'pricing' && <PricingTab who={who}/>}
   </main>
 }
 
@@ -306,6 +307,165 @@ function MarkPaidDialog({ who, inv, onClose, onDone }: { who: Session; inv: Invo
     <input id="mp-date" className="input" type="date" max={today} value={paidOn} onChange={e => setPaidOn(e.target.value)}/>
     <div className="modal-actions"><button className="btn outline" onClick={onClose}>{s.cancel}</button>
       <button className="btn primary" disabled={busy || ref.trim().length < 3} onClick={() => run(() => api(who, `/admin/invoices/${inv.id}/mark-paid`, { method: 'POST', body: JSON.stringify({ method, reference_id: ref.trim(), paid_on: paidOn }) }), s.markPaidDone, onDone)}>{s.markPaid}</button></div>
+  </Dialog>
+}
+
+// ---------- reference vaccine prices (SRS 3.15.6, FR-PRC-01..04) ----------
+
+const researchTag: Record<ResearchStatus, string> = { verified: 'good', observed_unverified: 'soon', not_researched: 'muted', not_found_bd: 'today', not_marketed_bd: 'today', govt_programme_only: 'today', specialised_channel: 'today' }
+const verifTag: Record<PriceVerification, string> = { verified: 'good', unverified: 'soon', disputed: 'today', withdrawn: 'muted' }
+const PRICE_TYPES: PriceType[] = ['private_retail', 'hospital', 'clinic', 'wholesale', 'manufacturer_listed', 'govt_procurement', 'govt_funded']
+const MANUAL_RESEARCH: ManualResearchStatus[] = ['not_researched', 'not_found_bd', 'not_marketed_bd', 'govt_programme_only', 'specialised_channel']
+
+function priceText(o: PriceObservation, p: { range: string; single: string }, lang: Lang) {
+  return o.price_min === o.price_max ? t(p.single, { n: o.price_min }, lang) : t(p.range, { lo: o.price_min, hi: o.price_max }, lang)
+}
+
+function PricingTab({ who }: { who: Session }) {
+  const { d, lang } = useApp()
+  const p = d.adminS.price
+  const ov = useLoad<PricingOverview>(who, '/admin/pricing')
+  const [filter, setFilter] = useState<'all' | 'gaps' | 'mapping'>('all')
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
+  if (open) return <PriceDetail who={who} code={open} onBack={() => { setOpen(null); ov.load() }}/>
+  if (ov.failed) return <Failed onRetry={ov.load}/>
+  if (!ov.data) return <p className="muted-copy">…</p>
+  const o = ov.data
+  const needle = q.trim().toLowerCase()
+  const rows = o.rows.filter(r => (filter === 'all' || (filter === 'gaps' ? r.observations === 0 : r.mapping_to_verify > 0))
+    && (!needle || r.vaccine_code.toLowerCase().includes(needle) || r.vaccine.en.toLowerCase().includes(needle) || r.vaccine.bn.includes(q.trim())))
+  return <div className="admin-stack">
+    <div className="kpi-grid admin-kpis">
+      <Kpi label={p.kVaccines} value={num(o.vaccines, lang)} delta={`${p.kObs}: ${t(p.obsCount, { n: o.observations, v: o.verified }, lang)}`} Icon={Syringe} color="blue-bg"/>
+      <Kpi label={p.kWith} value={num(o.with_observations, lang)} delta={p.kObs} Icon={Tags} color="green-bg"/>
+      <Kpi label={p.kWithout} value={num(o.without_observations, lang)} delta={p.research.not_researched} Icon={Search} color="red-bg"/>
+    </div>
+    <Card className="billing-card">
+      <div className="eyebrow">{p.eyebrow}</div>
+      <p className="privacy-line"><ShieldCheck size={14}/> {p.hint}</p>
+      <div className="table-heading">
+        <div className="filter-chips" role="group">{([['all', p.filterAll], ['gaps', p.filterGaps], ['mapping', p.filterMapping]] as const).map(([f, label]) =>
+          <button key={f} className={filter === f ? 'active' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{label}</button>)}</div>
+        <label className="search-field"><Search size={14}/><input aria-label={p.search} placeholder={p.search} value={q} onChange={e => setQ(e.target.value)}/></label>
+      </div>
+      <div className="table-wrap"><table className="clinic-table"><thead><tr><th>{p.colVaccine}</th><th>{p.colStatus}</th><th>{p.colObs}</th><th>{p.colCheck}</th><th></th></tr></thead><tbody>
+        {rows.length === 0 && <tr><td colSpan={5} className="table-empty">{d.adminS.queueEmpty}</td></tr>}
+        {rows.map(r => <tr key={r.vaccine_code}>
+          <td><b>{r.vaccine[lang]}</b><small>{r.vaccine_code}{r.catalogue_status === 'draft' ? ` · ${p.draft}` : ''}</small></td>
+          <td><span className={`status-tag ${researchTag[r.research_status]}`}>{p.research[r.research_status]}</span>{r.research_note && <small className="cell-note">{r.research_note}</small>}</td>
+          <td>{r.observations ? t(p.obsCount, { n: r.observations, v: r.verified }, lang) : '—'}</td>
+          <td>{[r.mapping_to_verify ? t(p.mappingN, { n: r.mapping_to_verify }, lang) : '', r.disputed ? t(p.disputedN, { n: r.disputed }, lang) : ''].filter(Boolean).join(' · ') || '—'}</td>
+          <td><button className="table-action" onClick={() => setOpen(r.vaccine_code)}>{p.open}</button></td>
+        </tr>)}
+      </tbody></table></div>
+    </Card>
+  </div>
+}
+
+function PriceDetail({ who, code, onBack }: { who: Session; code: string; onBack: () => void }) {
+  const { d, lang } = useApp()
+  const p = d.adminS.price
+  const det = useLoad<VaccinePrices>(who, `/admin/pricing/vaccines/${encodeURIComponent(code)}`)
+  const { busy, run } = useAct()
+  const [adding, setAdding] = useState(false)
+  const [researching, setResearching] = useState(false)
+  const [action, setAction] = useState<{ obs: PriceObservation; kind: 'dispute' | 'withdraw' } | null>(null)
+  const x = det.data
+  return <div className="admin-stack">
+    <div><button className="link-button" onClick={onBack}>← {p.back}</button></div>
+    {det.failed && <Failed onRetry={det.load}/>}
+    {!x && !det.failed && <p className="muted-copy">…</p>}
+    {x && <Card className="billing-card">
+      <div className="table-heading">
+        <div><div className="eyebrow">{p.eyebrow}</div><h2>{x.vaccine[lang]} <small>{x.vaccine_code}</small></h2>
+          <span className={`status-tag ${researchTag[x.research_status]}`}>{p.research[x.research_status]}</span>{x.research_note && <p className="muted-copy">{x.research_note}</p>}</div>
+        <div className="row-actions"><button className="btn soft" onClick={() => setResearching(true)}>{p.setResearch}</button><button className="btn primary" onClick={() => setAdding(true)}><Plus size={15}/> {p.add}</button></div>
+      </div>
+      {x.observations.length === 0 && <p className="muted-copy">{p.none}</p>}
+      {x.observations.length > 0 && <div className="table-wrap"><table className="clinic-table price-table"><tbody>
+        {x.observations.map(o => {
+          const pooled = o.price_type === 'unclassified' || (!o.source && !o.source_url)
+          return <tr key={o.id} className={o.verification === 'withdrawn' ? 'row-muted' : ''}>
+            <td><b>{o.brand_label}</b><small>{[o.formulation_note, p.mapping[o.mapping_status]].filter(Boolean).join(' · ')}</small></td>
+            <td><b>{priceText(o, p, lang)}</b><small>{[o.unit === 'pack' && o.pack_size ? t(p.packOf, { n: o.pack_size }, lang) : p.unit[o.unit], o.includes_admin_fee === 'yes' ? p.adminFeeIn : ''].filter(Boolean).join(' · ')}</small></td>
+            <td>{p.type[o.price_type]}<small className="cell-note">{o.source ? (o.source.url ? <a href={o.source.url} target="_blank" rel="noopener noreferrer">{o.source.name}</a> : o.source.name) : o.source_url ? <a href={o.source_url} target="_blank" rel="noopener noreferrer">{o.source_url}</a> : null}{' '}{t(p.observed, { date: dateText(o.observed_on, lang) }, lang)}</small>
+              {o.source_note && <small className="cell-note wrap">{o.source_note}</small>}</td>
+            <td>{p.availability[o.availability]}</td>
+            <td><span className={`status-tag ${verifTag[o.verification]}`}>{p.verification[o.verification]}</span>{o.verification_note && <small className="cell-note">{o.verification_note}</small>}</td>
+            <td><div className="row-actions">{o.verification !== 'withdrawn' && <>
+              {o.verification !== 'verified' && <button className="table-action done" disabled={busy || pooled} title={pooled ? p.cantVerify : undefined}
+                onClick={() => run(() => api(who, `/admin/pricing/observations/${o.id}/verify`, { method: 'POST', body: '{}' }), p.verifyDone, det.load)}>{p.verify}</button>}
+              {o.verification !== 'disputed' && <button className="table-action" disabled={busy} onClick={() => setAction({ obs: o, kind: 'dispute' })}>{p.dispute}</button>}
+              <button className="table-action" disabled={busy} onClick={() => setAction({ obs: o, kind: 'withdraw' })}>{p.withdraw}</button></>}</div></td>
+          </tr>
+        })}
+      </tbody></table></div>}
+      {x.observations.some(o => o.price_type === 'unclassified') && <p className="privacy-line"><ShieldCheck size={14}/> {p.cantVerify}</p>}
+    </Card>}
+    {action && <ReasonDialog title={`${action.kind === 'dispute' ? p.dispute : p.withdraw} · ${action.obs.brand_label}`} action={action.kind === 'dispute' ? p.dispute : p.withdraw} onClose={() => setAction(null)}
+      onSubmit={reason => run(() => api(who, `/admin/pricing/observations/${action.obs.id}/${action.kind}`, { method: 'POST', body: JSON.stringify({ reason }) }), action.kind === 'dispute' ? p.disputed : p.withdrawn, () => { setAction(null); det.load() })}/>}
+    {adding && <AddPriceDialog who={who} code={code} onClose={() => setAdding(false)} onDone={() => { setAdding(false); det.load() }}/>}
+    {researching && <ResearchDialog who={who} code={code} onClose={() => setResearching(false)} onDone={() => { setResearching(false); det.load() }}/>}
+  </div>
+}
+
+function ResearchDialog({ who, code, onClose, onDone }: { who: Session; code: string; onClose: () => void; onDone: () => void }) {
+  const { d } = useApp()
+  const p = d.adminS.price
+  const { busy, run } = useAct()
+  const [status, setStatus] = useState<ManualResearchStatus>('not_found_bd')
+  const [note, setNote] = useState('')
+  return <Dialog onClose={onClose}><div className="eyebrow">{p.setResearch}</div><h2>{code}</h2>
+    <label className="field-label" htmlFor="rs-status">{p.colStatus}</label>
+    <select id="rs-status" className="input" value={status} onChange={e => setStatus(e.target.value as ManualResearchStatus)}>{MANUAL_RESEARCH.map(m => <option key={m} value={m}>{p.research[m]}</option>)}</select>
+    <label className="field-label" htmlFor="rs-note">{p.researchNote}</label>
+    <textarea id="rs-note" className="input reason-input" maxLength={300} value={note} onChange={e => setNote(e.target.value)}/>
+    <div className="modal-actions"><button className="btn outline" onClick={onClose}>{d.adminS.cancel}</button>
+      <button className="btn primary" disabled={busy} onClick={() => run(() => api(who, `/admin/pricing/vaccines/${encodeURIComponent(code)}/research`, { method: 'PUT', body: JSON.stringify({ status, note: note.trim() || null }) }), p.researchSaved, onDone)}>{p.setResearch}</button></div>
+  </Dialog>
+}
+
+function AddPriceDialog({ who, code, onClose, onDone }: { who: Session; code: string; onClose: () => void; onDone: () => void }) {
+  const { d, notify } = useApp()
+  const p = d.adminS.price
+  const sources = useLoad<PriceSourceOut[]>(who, '/admin/pricing/sources')
+  const { busy, run } = useAct()
+  const today = new Date().toLocaleDateString('en-CA')
+  const [f, setF] = useState({ brand: '', formulation: '', type: 'private_retail' as PriceType, min: '', max: '', unit: 'dose' as PriceObservation['unit'], pack: '',
+    fee: 'unknown' as PriceObservation['includes_admin_fee'], source: '', url: '', note: '', observed: today, availability: 'unknown' as PriceAvailability, mapping: 'to_verify' as PriceObservation['mapping_status'] })
+  const set = <K extends keyof typeof f>(k: K) => (e: { target: { value: string } }) => setF(x => ({ ...x, [k]: e.target.value }))
+  const submit = () => {
+    const lo = Number(f.min), hi = f.max.trim() ? Number(f.max) : lo
+    if (!f.min.trim() || !Number.isFinite(lo) || lo < 0 || !Number.isFinite(hi)) return notify(p.needPrice)
+    if (hi < lo) return notify(p.badRange)
+    if (!f.source && !f.url.trim()) return notify(p.needSource)
+    run(() => api(who, '/admin/pricing/observations', { method: 'POST', body: JSON.stringify({
+      vaccine_code: code, brand_label: f.brand.trim(), formulation_note: f.formulation.trim() || null, mapping_status: f.mapping, price_type: f.type,
+      price_min: lo, price_max: hi, unit: f.unit, pack_size: f.unit === 'pack' && f.pack ? Number(f.pack) : null, includes_admin_fee: f.fee,
+      price_source_id: f.source || null, source_url: f.url.trim() || null, source_note: f.note.trim() || null, observed_on: f.observed, availability: f.availability,
+    }) }), p.saved, onDone)
+  }
+  return <Dialog onClose={onClose}><div className="eyebrow">{p.addTitle}</div><h2>{code}</h2><p className="muted-copy">{p.addHint}</p>
+    <div className="form-grid">
+      <div><label className="field-label" htmlFor="ap-brand">{p.brand}</label><input id="ap-brand" className="input" maxLength={120} value={f.brand} onChange={set('brand')}/></div>
+      <div><label className="field-label" htmlFor="ap-form">{p.formulation}</label><input id="ap-form" className="input" maxLength={120} value={f.formulation} onChange={set('formulation')}/></div>
+      <div><label className="field-label" htmlFor="ap-type">{p.priceType}</label><select id="ap-type" className="input" value={f.type} onChange={set('type')}>{PRICE_TYPES.map(x => <option key={x} value={x}>{p.type[x]}</option>)}</select></div>
+      <div><label className="field-label" htmlFor="ap-unit">{p.unitL}</label><select id="ap-unit" className="input" value={f.unit} onChange={set('unit')}>{(['dose', 'pack', 'unknown'] as const).map(x => <option key={x} value={x}>{p.unit[x]}</option>)}</select></div>
+      <div><label className="field-label" htmlFor="ap-min">{p.min}</label><input id="ap-min" className="input" inputMode="decimal" value={f.min} onChange={set('min')}/></div>
+      <div><label className="field-label" htmlFor="ap-max">{p.max}</label><input id="ap-max" className="input" inputMode="decimal" value={f.max} onChange={set('max')}/></div>
+      {f.unit === 'pack' && <div><label className="field-label" htmlFor="ap-pack">{p.packSize}</label><input id="ap-pack" className="input" inputMode="numeric" value={f.pack} onChange={set('pack')}/></div>}
+      <div><label className="field-label" htmlFor="ap-fee">{p.includesFee}</label><select id="ap-fee" className="input" value={f.fee} onChange={set('fee')}><option value="unknown">{p.unknown}</option><option value="yes">{p.yes}</option><option value="no">{p.no}</option></select></div>
+      <div><label className="field-label" htmlFor="ap-src">{p.source}</label><select id="ap-src" className="input" value={f.source} onChange={set('source')}><option value="">{p.sourceOther}</option>{sources.data?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+      <div><label className="field-label" htmlFor="ap-url">{p.url}</label><input id="ap-url" className="input" type="url" placeholder="https://" maxLength={500} value={f.url} onChange={set('url')}/></div>
+      <div><label className="field-label" htmlFor="ap-date">{p.observedOn}</label><input id="ap-date" className="input" type="date" max={today} value={f.observed} onChange={set('observed')}/></div>
+      <div><label className="field-label" htmlFor="ap-avail">{p.availabilityL}</label><select id="ap-avail" className="input" value={f.availability} onChange={set('availability')}>{(['unknown', 'available', 'unavailable'] as const).map(x => <option key={x} value={x}>{p.availability[x]}</option>)}</select></div>
+      <div><label className="field-label" htmlFor="ap-map">{p.mappingL}</label><select id="ap-map" className="input" value={f.mapping} onChange={set('mapping')}><option value="to_verify">{p.mapping.to_verify}</option><option value="confirmed">{p.mapping.confirmed}</option></select></div>
+    </div>
+    <label className="field-label" htmlFor="ap-note">{p.note}</label>
+    <textarea id="ap-note" className="input reason-input" maxLength={500} value={f.note} onChange={set('note')}/>
+    <div className="modal-actions"><button className="btn outline" onClick={onClose}>{d.adminS.cancel}</button>
+      <button className="btn primary" disabled={busy || !f.brand.trim()} onClick={submit}>{p.save}</button></div>
   </Dialog>
 }
 

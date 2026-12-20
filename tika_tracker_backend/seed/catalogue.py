@@ -221,6 +221,49 @@ VACCINES = [
 ]
 
 
+# Name-only drafts (added 20 Dec for pricing research, SRS 3.15.6): vaccines that observed brands belong to, and the
+# vaccines named in the pricing research brief. No medical text, no route or dose, Bangladesh class 'unknown': the
+# editor fills them from cited sources and the content reviewer approves them before anyone sees them (FR-VAC-06).
+# (code, name_en, name_bn, category, [disease codes])
+NAME_ONLY_DRAFTS = [
+    ("ROTA", "Rotavirus vaccine", "রোটাভাইরাস টিকা", "childhood", ["rotavirus"]),
+    ("PPSV23", "Pneumococcal polysaccharide vaccine (PPSV23)", "নিউমোকক্কাল পলিস্যাকারাইড টিকা (পিপিএসভি২৩)", "adult", ["pneumococcal"]),
+    ("MMR", "Measles-mumps-rubella vaccine", "এমএমআর টিকা", "childhood", ["measles", "mumps", "rubella"]),
+    ("MMRV", "Measles-mumps-rubella-varicella vaccine", "এমএমআরভি টিকা", "childhood", ["measles", "mumps", "rubella", "varicella"]),
+    ("TT", "Tetanus toxoid vaccine", "টিটি টিকা", "adult", ["tetanus"]),
+    ("TDAP", "Tetanus-diphtheria-acellular pertussis vaccine (Tdap)", "টিড্যাপ টিকা", "adult", ["tetanus", "diphtheria", "pertussis"]),
+    ("DTP", "DTP-containing combination vaccine", "ডিটিপি কম্বিনেশন টিকা", "combination", ["diphtheria", "tetanus", "pertussis"]),
+    ("DTAP", "DTaP vaccine", "ডিটাপ টিকা", "childhood", ["diphtheria", "tetanus", "pertussis"]),
+    ("HIB", "Hib vaccine", "এইচআইবি টিকা", "childhood", ["hib"]),
+    ("IPV", "Inactivated polio vaccine (full dose)", "আইপিভি টিকা", "childhood", ["polio"]),
+    ("TYPHOID_VI", "Typhoid Vi polysaccharide vaccine", "টাইফয়েড ভিআই পলিস্যাকারাইড টিকা", "travel", ["typhoid"]),
+    ("VARICELLA", "Varicella vaccine", "চিকেন পক্স টিকা", "childhood", ["varicella"]),
+    ("ZOSTER", "Herpes zoster vaccine", "হারপিস জোস্টার টিকা", "adult", ["zoster"]),
+    ("CHOLERA", "Oral cholera vaccine", "মুখে খাওয়ার কলেরা টিকা", "travel", ["cholera"]),
+    ("JE", "Japanese encephalitis vaccine", "জাপানি এনসেফালাইটিস টিকা", "travel", ["japanese_encephalitis"]),
+    ("MEN_B", "Meningococcal B vaccine", "মেনিনজাইটিস বি টিকা", "special_risk", ["meningococcal"]),
+    ("RSV", "RSV vaccine", "আরএসভি টিকা", "special_risk", ["rsv"]),
+    ("MPOX", "Mpox vaccine", "এমপক্স টিকা", "special_risk", ["mpox"]),
+    ("RIG", "Rabies immunoglobulin", "জলাতঙ্ক ইমিউনোগ্লোবুলিন", "special_risk", ["rabies"]),
+    ("TIG", "Tetanus immunoglobulin", "টিটেনাস ইমিউনোগ্লোবুলিন", "special_risk", ["tetanus"]),
+]
+
+
+def seed_name_only_drafts(db) -> int:
+    added = 0
+    for code, en, bn, category, diseases in NAME_ONLY_DRAFTS:
+        if db.get(Vaccine, code) is not None:
+            continue
+        db.add(Vaccine(code=code, name_en=en, name_bn=bn, category=category, bd_class="unknown",
+                       schedule_series=[], status="draft", active=True))
+        db.flush()
+        for d in diseases:
+            db.add(VaccineAntigen(vaccine_code=code, disease_code=d, antigen_label=None))
+        added += 1
+    db.flush()
+    return added
+
+
 def seed_catalogue(db) -> dict:
     """Idempotent: adds missing rows, keeps existing. Status 'draft' until the reviewer approves."""
     src_ids: dict[str, str] = {}
@@ -262,5 +305,6 @@ def seed_catalogue(db) -> dict:
                                   status="draft"))
 
     db.flush()
+    added += seed_name_only_drafts(db)
     return {"vaccines_added": added, "diseases_total": db.query(Disease).count(),
             "sources_total": db.query(Source).count()}

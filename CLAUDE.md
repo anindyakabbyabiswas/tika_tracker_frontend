@@ -42,6 +42,11 @@ consent-based family links with escalation, Bangla, and basic phones.
   versioned rules files (one per country), never in catalogue tables. The app never prescribes: "recommended" comes only
   from the national schedule; risk-based vaccines (dengue etc.) say "ask a health professional".
 - Stock changes only through append-only transactions; expired or recalled lots are never administered; FEFO.
+- **Two kinds of vaccine price, never mixed** (SRS 3.15.6): reference prices are research observations
+  (`tika.price_observation`, append-only, each with source, date and verification status; ranges never averaged; a pooled
+  or unclassified observation can never be verified, also enforced by a DB check; a published price never means
+  "available"); clinic prices live on `clinic_vaccine` and are set only by that clinic. Clinics never write reference
+  prices. Never invent a price: a vaccine without one gets a research status instead.
 - An in-app notification is written before any SMS is tried; an SMS failure never stops it.
 - Plans can start two ways in the demo: a **manual payment verified by finance** (bank draft, bank transfer/deposit,
   cheque or mobile-wallet send-money, identified by its transaction ID), or a **direct admin grant/upgrade with no
@@ -250,6 +255,13 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   FR-APT, FR-NTF, FR-CAT) plus FR-SCH-05 to 10, UC-8. Data model in SRS section 5; open medical points to verify (TCV
   start, HPV programme, OPV-0, PCV timing, licensed brands, rabies regimens) in SRS 12.2. Today's Alerts screen is
   still sample data until FR-NTF-01 lands.
+- Release 2 progress (20 Dec, not pushed to Supabase cloud yet): catalogue + clinic stock/appointment tables
+  (migrations `20261220010000`, `...020000`), plan API (`/persons/{id}/vaccine-plan`), notifications API
+  (`/notifications`, writer `app/services/notifications.py`, not yet called by the reminder job), and reference prices
+  (`20261220030000_vaccine_pricing.sql`, `seed/pricing.py`: 39 pooled observations from the team's 20 Dec research, all
+  unverified; `app/routers/admin_pricing.py`; public `GET /catalogue/vaccines/{code}/prices`; Admin > Vaccine prices tab
+  for finance and content reviewer; `tests/test_pricing.py`, `e2e/pricing.spec.ts`). Catalogue drafts (`include_drafts`)
+  are admin-only. Done / not done per requirement: SRS 3.15.7.
 - Re-seeding (`python -m seed.seed`) wipes the shared cloud data: tell the team first.
 
 ## Folder layout

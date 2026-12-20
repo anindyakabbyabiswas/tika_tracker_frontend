@@ -583,10 +583,77 @@ class ClinicVaccine(Base):
     price_paisa: Mapped[int | None] = mapped_column(Integer)
     admin_fee_paisa: Mapped[int | None] = mapped_column(Integer)
     epi_free: Mapped[bool] = mapped_column(Boolean, default=False)
+    consultation_fee_paisa: Mapped[int | None] = mapped_column(Integer)
+    package_price_paisa: Mapped[int | None] = mapped_column(Integer)
+    discount_paisa: Mapped[int | None] = mapped_column(Integer)
     low_stock_threshold: Mapped[int] = mapped_column(Integer, default=10)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PriceSource(Base):
+    __tablename__ = "price_source"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    name: Mapped[str] = mapped_column(Text, unique=True)
+    url: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PriceObservation(Base):
+    __tablename__ = "price_observation"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    vaccine_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="RESTRICT"))
+    product_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.vaccine_product.id", ondelete="SET NULL"))
+    brand_label: Mapped[str] = mapped_column(Text)
+    formulation_note: Mapped[str | None] = mapped_column(Text)
+    mapping_status: Mapped[str] = mapped_column(Text, default="to_verify")
+    price_type: Mapped[str] = mapped_column(Text)
+    currency: Mapped[str] = mapped_column(Text, default="BDT")
+    price_min_paisa: Mapped[int] = mapped_column(Integer)
+    price_max_paisa: Mapped[int] = mapped_column(Integer)
+    unit: Mapped[str] = mapped_column(Text, default="unknown")
+    pack_size: Mapped[int | None] = mapped_column(Integer)
+    includes_admin_fee: Mapped[str] = mapped_column(Text, default="unknown")
+    price_source_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.price_source.id", ondelete="RESTRICT"))
+    source_url: Mapped[str | None] = mapped_column(Text)
+    source_note: Mapped[str | None] = mapped_column(Text)
+    observed_on: Mapped[date] = mapped_column(Date)
+    availability: Mapped[str] = mapped_column(Text, default="unknown")
+    verification: Mapped[str] = mapped_column(Text, default="unverified")
+    verified_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    verification_note: Mapped[str | None] = mapped_column(Text)
+    valid_from: Mapped[date | None] = mapped_column(Date)
+    valid_until: Mapped[date | None] = mapped_column(Date)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VaccinePriceResearch(Base):
+    __tablename__ = "vaccine_price_research"
+    vaccine_code: Mapped[str] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="CASCADE"), primary_key=True)
+    status: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    checked_on: Mapped[date | None] = mapped_column(Date)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ClinicPriceHistory(Base):
+    __tablename__ = "clinic_price_history"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    clinic_vaccine_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.clinic_vaccine.id", ondelete="CASCADE"))
+    price_paisa: Mapped[int | None] = mapped_column(Integer)
+    admin_fee_paisa: Mapped[int | None] = mapped_column(Integer)
+    consultation_fee_paisa: Mapped[int | None] = mapped_column(Integer)
+    package_price_paisa: Mapped[int | None] = mapped_column(Integer)
+    discount_paisa: Mapped[int | None] = mapped_column(Integer)
+    epi_free: Mapped[bool] = mapped_column(Boolean)
+    changed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("tika.account.id"))
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ClinicVaccineProduct(Base):
