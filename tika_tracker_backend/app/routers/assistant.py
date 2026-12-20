@@ -51,6 +51,25 @@ def _record_text(db: Session, person: Person, me: Person) -> str:
     return "\n".join(lines)
 
 
+_STATUS_BN = {"overdue": "বিলম্বিত", "due": "আজ দেওয়ার কথা", "due_soon": "শীঘ্রই", "upcoming": "আসন্ন"}
+_STATUS_EN = {"overdue": "overdue since", "due": "due on", "due_soon": "due soon, on", "upcoming": "coming up on"}
+
+
+def _due_summary(db: Session, person: Person) -> dict[str, str]:
+    """Plain-language answer to "what is due next", built from the rules-engine schedule only (no model)."""
+    s = schedules_for(db, [person], clock.today(db))[person.id]
+    rank = {"overdue": 0, "due": 1, "due_soon": 2, "upcoming": 3}
+    open_ = sorted((d for d in s.doses if d.due_date and (d.status in ("overdue", "due", "due_soon")
+                    or (d.status == "upcoming" and d.due_date >= s.today))), key=lambda d: (rank[d.status], d.due_date))[:3]
+    if not open_:
+        return {"en": "No vaccine is due right now according to this record [R]. Your clinic can confirm.",
+                "bn": "এই রেকর্ড অনুযায়ী এখন কোনো টিকা বাকি নেই [R]। নিশ্চিত হতে ক্লিনিকে জিজ্ঞেস করুন।"}
+    en = [f"{vaccine_name(d.vaccine_code).en} {d.label}: {_STATUS_EN[d.status]} {d.due_date.isoformat()}" for d in open_]
+    bn = [f"{vaccine_name(d.vaccine_code).bn} (ডোজ {d.dose_no}): {_STATUS_BN[d.status]}, {d.due_date.isoformat()}" for d in open_]
+    return {"en": "According to this record: " + "; ".join(en) + " [R]. Please confirm with your clinic.",
+            "bn": "এই রেকর্ড অনুযায়ী: " + "; ".join(bn) + " [R]। ক্লিনিকে নিশ্চিত করে নিন।"}
+
+
 def _closest(db: Session, subject: Person, me: Person) -> Recipient | None:
     for r in alert_recipients(db, subject, clock.today(db), clock.now(db)):
         if r.person.id not in (me.id, subject.id):  # never alert the asker or the person in the emergency
@@ -68,7 +87,7 @@ def ask_tika(body: AskIn, actor: Actor = Depends(require_role("family")), db: Se
     household = db.scalars(select(Person).where(Person.id.in_([me.id, subject.id, *(pid for pid, _ in visible_owner_ids(db, me.id))]))).all()
     names = [n for p in household for n in (p.name_en, p.name_bn)]
     r = ask(db, body.question, names=names, record=_record_text(db, subject, me), account_id=actor.account.id,
-            subject_id=subject.id, lang_hint=body.language)
+            subject_id=subject.id, lang_hint=body.language, due=_due_summary(db, subject))
     s = get_settings()
     emergency = None
     if r.kind == "emergency":

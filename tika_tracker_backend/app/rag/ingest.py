@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import date
 import html
 import logging
 import re
@@ -22,6 +23,7 @@ import yaml
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db import SessionLocal
 from app.models import KbChunk, KbDocument
 from app.rag.embed import embed
@@ -77,15 +79,35 @@ def chunks(text: str) -> list[Section]:
     return out
 
 
+def review_of(d: dict) -> tuple[str, bool]:
+    """(text stored as the reviewer, demo_only). `reviewer` is a plain string (a doctor who checked the file) or a block
+    with name and registration. A block marked demo_only or `approval: false` is fictional test data: it is stored with
+    a "DEMO ONLY" label and is served only when DEMO_MODE=true, never as if a doctor had approved it."""
+    r = d.get("reviewer")
+    if isinstance(r, dict):
+        who = ", ".join(str(x) for x in (r.get("name"), r.get("registration_number")) if x)
+        demo = r.get("review_status") == "demo_only" or r.get("approval") is False
+        return (f"DEMO ONLY, not a real review: {who}" if demo and who else who), demo
+    return (str(r or "").strip()), False
+
+
+def served(d: dict) -> bool:
+    text, demo = review_of(d)
+    return bool(text) and (not demo or get_settings().demo_mode)
+
+
 def ingest(db: Session, kb: Path = KB) -> dict:
     meta = yaml.safe_load((kb / "sources.yaml").read_text(encoding="utf-8")) or {}
     stats = {"retired": 0, "documents": 0, "skipped_unreviewed": 0, "unchanged": 0, "chunks": 0, "embedded": 0}
     for d in meta.get("documents") or []:
-        if not (d.get("reviewer") or "").strip():
-            log.warning("skip %s: no reviewer", d.get("id"))
+        if not served(d):
+            log.warning("skip %s: no reviewer, or a demo-only review outside DEMO_MODE", d.get("id"))
             stats["skipped_unreviewed"] += 1
             continue
-        body = read_text(kb / d["file"])
+        path = kb / d["file"]
+        if not path.exists() and (kb.parent / d["file"]).exists():   # entries may be written relative to the backend folder
+            path = kb.parent / d["file"]
+        body = read_text(path)
         checksum = hashlib.sha256((body + repr(sorted(d.items()))).encode()).hexdigest()
         doc = db.get(KbDocument, d["id"])
         if doc is not None and doc.checksum == checksum:
@@ -95,7 +117,8 @@ def ingest(db: Session, kb: Path = KB) -> dict:
             doc = KbDocument(id=d["id"], checksum=checksum, title=d["title"], language=d.get("language", "en"))
             db.add(doc)
         doc.title, doc.url, doc.publisher = d["title"], d.get("url"), d.get("publisher")
-        doc.language, doc.version_date, doc.reviewer, doc.checksum = d.get("language", "en"), d.get("version_date"), d["reviewer"], checksum
+        vd = d.get("version_date")
+        doc.language, doc.version_date, doc.reviewer, doc.checksum = d.get("language", "en"), date.fromisoformat(vd) if isinstance(vd, str) else vd, review_of(d)[0], checksum
         db.flush()
         db.execute(update(KbChunk).where(KbChunk.document_id == doc.id).values(active=False))
         for c in chunks(body):
@@ -103,7 +126,7 @@ def ingest(db: Session, kb: Path = KB) -> dict:
             stats["chunks"] += 1
         stats["documents"] += 1
     # Documents no longer listed, or listed without a reviewer, stop being served.
-    reviewed = [d["id"] for d in meta.get("documents") or [] if (d.get("reviewer") or "").strip()]
+    reviewed = [d["id"] for d in meta.get("documents") or [] if served(d)]
     stats["retired"] = db.execute(update(KbChunk).where(KbChunk.active, KbChunk.document_id.not_in(reviewed))
                                   .values(active=False)).rowcount
     db.flush()

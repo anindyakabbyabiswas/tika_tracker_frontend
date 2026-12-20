@@ -38,11 +38,17 @@ def test_photo_falls_back_to_the_lighter_gemini_model(monkeypatch, calls):
     assert (r.provider, r.model) == ("gemini", "lite") and calls == ["main", "lite"]
 
 
-def test_text_only_does_not_use_the_lighter_model_for_answers(monkeypatch, calls):
+def test_text_answers_also_fall_back_to_the_lighter_model(monkeypatch, calls):
     monkeypatch.setattr(llm, "_gemini", _gemini(calls, {"main"}))
-    monkeypatch.setattr(llm, "_openrouter", lambda *a: "from-openrouter")
     r = llm.generate("p")
-    assert r.provider == "openrouter" and calls == ["main"]
+    assert (r.provider, r.model) == ("gemini", "lite") and calls == ["main", "lite"]
+
+
+def test_the_fast_model_itself_goes_straight_to_openrouter(monkeypatch, calls):
+    monkeypatch.setattr(llm, "_gemini", _gemini(calls, {"lite"}))
+    monkeypatch.setattr(llm, "_openrouter", lambda *a: "from-openrouter")
+    r = llm.generate("p", fast=True)
+    assert r.provider == "openrouter" and calls == ["lite"]
 
 
 def test_both_gemini_models_down_goes_to_openrouter_then_gives_up(monkeypatch, calls):

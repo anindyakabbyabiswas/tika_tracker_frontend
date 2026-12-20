@@ -264,3 +264,60 @@ def test_malformed_triage_json_is_retried_once(client, monkeypatch):
     assert r.status_code == 200
     assert calls.count("You sort que") == 2          # tried twice
     assert r.json()["kind"] == "no_info"             # triage worked on the retry; nothing in the knowledge base matched
+
+
+def test_demo_only_reviews_are_served_only_in_demo_mode(monkeypatch):
+    """A registry entry whose reviewer is fictional test data (demo_only / approval: false) is never served as a real review."""
+    from app.config import get_settings
+    from app.rag import ingest
+    block = {"name": "Dr. Test", "registration_number": "TEST-BMDC-000001", "review_status": "demo_only", "approval": False}
+    text, demo = ingest.review_of({"reviewer": block})
+    assert demo and text.startswith("DEMO ONLY, not a real review") and "TEST-BMDC-000001" in text
+    assert ingest.review_of({"reviewer": "Dr. Real (BMDC 12345)"}) == ("Dr. Real (BMDC 12345)", False)
+    assert ingest.review_of({}) == ("", False)
+    s = get_settings()
+    monkeypatch.setattr(s, "demo_mode", False)
+    assert not ingest.served({"reviewer": block}) and ingest.served({"reviewer": "Dr. Real (BMDC 12345)"}) and not ingest.served({})
+    monkeypatch.setattr(s, "demo_mode", True)
+    assert ingest.served({"reviewer": block})
+
+
+def test_bangla_digit_citations_are_read_as_numbers():
+    from app.rag.answer import _ascii_cites
+    from app.rag.safety import citations_ok
+    text = "বিসিজি টিকা শিশুদের যক্ষ্মার গুরুতর রূপ থেকে রক্ষা করে [১]। ক্লিনিকে জিজ্ঞেস করুন [১][২]।"
+    assert not citations_ok(text, {"1", "2"})          # raw Bangla digits are not source numbers
+    assert citations_ok(_ascii_cites(text), {"1", "2"})
+    assert not citations_ok(_ascii_cites("এটি একটি দীর্ঘ বাক্য যার উৎস নেই [Sources]।"), {"1"})
+
+
+def test_grouped_citations_are_split():
+    from app.rag.answer import _ascii_cites
+    assert _ascii_cites("BCG is given at birth [2, 3]. Ask the clinic [1; R].") == "BCG is given at birth [2][3]. Ask the clinic [1][R]."
+
+
+def test_questions_about_own_doses_match_the_record_pattern():
+    from app.rag.answer import _OWN_QUESTION
+    for q in ["What vaccine is due next?", "Did he miss a dose?", "আমার পরবর্তী টিকা কবে?", "Is my son overdue?"]:
+        assert _OWN_QUESTION.search(q), q
+    for q in ["BCG?", "What is the BCG vaccine for?", "বিসিজি টিকা কেন দেওয়া হয়?"]:
+        assert not _OWN_QUESTION.search(q), q
+
+
+def test_due_next_comes_from_the_schedule_without_any_model(monkeypatch):
+    """A short 'what is due' question is answered from the rules-engine summary; no model is called."""
+    import app.rag.answer as A
+    def boom(*a, **k):
+        raise AssertionError("no model call expected")
+    monkeypatch.setattr(A, "generate", boom)
+    due = {"en": "According to this record: BCG Birth dose: due on 2026-12-21 [R]. Please confirm with your clinic.", "bn": "বাংলা [R]"}
+    with db() as s:
+        r = A.ask(s, "What vaccine is due next?", names=[], record="rec", due=due)
+        assert r.kind == "answer" and r.text == due["en"] and [c.n for c in r.citations] == ["R"]
+        r = A.ask(s, "আমার পরবর্তী টিকা কবে?", names=[], record="rec", due=due)
+        assert r.text == "বাংলা [R]"
+        # a longer, clinical question is not hijacked: it goes on to the normal path (here: the mocked model fails the test)
+        import pytest
+        with pytest.raises(AssertionError):
+            A.ask(s, "Is it safe to give the next dose of the vaccine if my child has a mild cold and runny nose today?",
+                  names=[], record="rec", due=due)

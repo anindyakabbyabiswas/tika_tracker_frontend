@@ -79,8 +79,9 @@ def generate(prompt: str, *, fast: bool = False, images: list[Image] | None = No
             return LlmResult(_gemini(prompt, model, images, json_out, temperature), "gemini", model)
         except Exception as e:  # noqa: BLE001 - provider SDKs raise many types; decide by status code
             log.warning("gemini failed (%s); %s", type(e).__name__, "trying OpenRouter" if _retryable(e) else "not retrying")
-            if _retryable(e) and images and model != s.gemini_fast_model:
-                # A photo read: the lighter Gemini model is usually up when the main one stalls. The user still checks every row.
+            if _retryable(e) and model != s.gemini_fast_model:
+                # The lighter Gemini model is usually up when the main one is overloaded. Photo rows are still checked by
+                # the user, and answers still pass the citation and dose/diagnosis checks in app/rag.
                 try:
                     return LlmResult(_gemini(prompt, s.gemini_fast_model, images, json_out, temperature), "gemini", s.gemini_fast_model)
                 except Exception as e2:  # noqa: BLE001
