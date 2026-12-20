@@ -244,3 +244,23 @@ def test_handoff_goes_to_the_clinic(client, fresh_seed):
     assert r.status_code == 201 and r.json()["clinic"]
     with db() as s:
         assert s.scalar(select(Handoff.question)) == "Can my son get two vaccines on one day?"
+
+
+def test_malformed_triage_json_is_retried_once(client, monkeypatch):
+    """A model now and then returns broken JSON for the triage step: that must not turn into 'assistant unavailable'."""
+    calls = []
+
+    def flaky(prompt, **kw):
+        calls.append(prompt[:12])
+        if prompt.startswith("You sort questions"):
+            n = sum(c == "You sort que" for c in calls)
+            return LlmResult("{not json" if n == 1 else json.dumps({"topic": "vaccine", "emergency": False, "language": "en",
+                                                                   "query_en": "q", "query_bn": "q", "about_own_record": False}),
+                             "fake", "fake-lite")
+        return LlmResult("{}", "fake", "fake")
+    monkeypatch.setattr(answer, "generate", flaky)
+    monkeypatch.setattr(retrieve, "embed", lambda *a, **k: (_ for _ in ()).throw(ProviderUnavailable("no key")))
+    r = ask(client, "What is the BCG vaccine for?")
+    assert r.status_code == 200
+    assert calls.count("You sort que") == 2          # tried twice
+    assert r.json()["kind"] == "no_info"             # triage worked on the retry; nothing in the knowledge base matched

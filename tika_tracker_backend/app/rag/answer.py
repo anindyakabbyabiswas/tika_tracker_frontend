@@ -135,10 +135,14 @@ def ask(db: Session, question: str, *, names: list[str], record: str | None, acc
 
     # 3. AI triage.
     triage: dict = {}
-    try:
-        triage = parse_json(generate(TRIAGE.replace("{q}", clean), fast=True, json_out=True).text)
-    except (ProviderUnavailable, ValueError) as e:
-        log.info("triage unavailable (%s)", type(e).__name__)
+    for attempt in (1, 2):   # a model now and then returns malformed JSON: one more try before giving up on triage
+        try:
+            triage = parse_json(generate(TRIAGE.replace("{q}", clean), fast=True, json_out=True).text)
+            break
+        except (ProviderUnavailable, ValueError) as e:   # JSONDecodeError is a ValueError
+            log.info("triage unavailable (%s, attempt %d)", type(e).__name__, attempt)
+            if isinstance(e, ProviderUnavailable):
+                break   # no provider answered: a second call would only wait again
     lang = lang_hint or (triage.get("language") if triage.get("language") in ("bn", "en") else lang)
     if triage.get("emergency") is True:
         r = _emergency("emergency", lang)
