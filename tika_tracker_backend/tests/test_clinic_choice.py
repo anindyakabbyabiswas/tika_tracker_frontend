@@ -82,3 +82,21 @@ def test_overdue_list_of_each_clinic_includes_a_person_who_shares_with_several(c
     for staff, cid in ((W7_STAFF, W7), (GEN_STAFF, GEN)):
         rows = client.get(f"/clinics/{cid}/patients", headers=auth(staff)).json()["rows"]
         assert tid in {r["tika_id"] for r in rows}
+
+
+def test_a_relative_does_not_inherit_the_registrants_address_abroad(client):
+    """Karim works in Dubai (area 'Dubai (abroad)'); his newborn lives with Rina, so she must not show as 'Dubai'."""
+    r = client.post("/persons", headers=auth(PHONES["karim"]), json=dict(
+        name_en="Test Baby Akter", name_bn="টেস্ট বেবি", dob="2026-12-20", sex="F", id_type="brn", id_number="20261220000000009",
+        relation="child", confirm_new=True, consent_family_share=True, clinic_ids=[W7]))
+    assert r.status_code == 200, r.text
+    assert r.json()["person"]["area"] == "Mugda Ward 7"        # the chosen clinic's ward, not 'Dubai (abroad)'
+    r2 = client.post("/persons", headers=auth(PHONES["karim"]), json=dict(
+        name_en="Test Baby Two", name_bn="টেস্ট বেবি দুই", dob="2026-12-19", sex="M", id_type="brn", id_number="20261219000000008",
+        relation="child", confirm_new=True, consent_family_share=True))
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["person"]["area"] == "Mugda Ward 7"        # no clinic picked: inherits Karim's clinic (Ward 7), never Dubai
+    rina = client.post("/persons", headers=auth(PHONES["rina"]), json=dict(
+        name_en="Test Baby Three", name_bn="টেস্ট বেবি তিন", dob="2026-12-18", sex="F", id_type="brn", id_number="20261218000000007",
+        relation="child", confirm_new=True, consent_family_share=True))
+    assert rina.json()["person"]["area"] not in (None, "Dubai (abroad)")   # a local registrant still passes the address on

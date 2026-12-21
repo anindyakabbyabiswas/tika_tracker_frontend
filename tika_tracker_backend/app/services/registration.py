@@ -193,7 +193,7 @@ def register(db: Session, actor: Actor, body: RegisterIn) -> tuple[Person | None
                sex=body.sex, nid_hash=id_hash if body.id_type == "nid" else None,
                brn_hash=id_hash if body.id_type == "brn" else None, language="bn",
                guardian_name=me.name_en if me is not None and body.relation == "child" else None,
-               area=me.area if me is not None else None, clinic_id=chosen[0] if chosen else None)
+               area=_relative_area(db, me, chosen), clinic_id=chosen[0] if chosen else None)
     if body.relation == "self":
         p.phone_hash, p.phone_enc = acc.phone_hash, encrypt_phone(body.phone)
         p.area = db.get(Clinic, chosen[0]).ward if chosen else None
@@ -297,6 +297,16 @@ def answer_request(db: Session, actor: Actor, request_id: uuid.UUID, accept: boo
             link(db, requester, record, mine_edge, theirs_edge, actor.account.id)
     audit(db, actor.label, "link.accept" if accept else "link.decline", record.tika_id, actor.ip)
     commit_or_409(db)
+
+
+def _relative_area(db: Session, me: Person | None, chosen: list[str]) -> str | None:
+    """Where a person registered by someone else lives. Taken from the registrant, except an address abroad: a son or
+    daughter registered by a father working in Dubai does not live in Dubai, so that is never inherited. Then the
+    ward of the first chosen clinic, else unknown (shown as nothing)."""
+    if me is not None and me.area and "abroad" not in me.area.lower():
+        return me.area
+    clinic = db.get(Clinic, chosen[0]) if chosen else None
+    return clinic.ward if clinic else None
 
 
 # ---------- consent ----------
