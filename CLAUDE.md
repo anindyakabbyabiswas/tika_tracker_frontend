@@ -251,8 +251,13 @@ Run and set-up instructions: `tika_tracker_backend/docs/LOCAL_SETUP.md`. Backend
   wording ("panel" is never shown to users: they are "portals"), demo guide link only in demo mode
   (`app/useDemoMode.ts`). One opaque scrim for all overlays (`.tika-scrim` / `.modal-backdrop` in
   `theme-dark-overrides.css`), toasts at z-index 100 above dialogs.
-- Still to build (21 Dec): family catalogue browser and price panel, My vaccinations, booking, in-app notifications from the
-  reminder job, catalogue review (FR-CAT), FR-SCH-05 to 10 (needs the reviewed rules file), products per clinic offer (FR-CVM-03),
+- Done 21 Dec (Family side of Release 2): My vaccinations dashboard and timeline (FR-MYV-04), Find a clinic with own prices and next
+  free slot (FR-MYV-06), clinic vaccination days and booking with no double booking (FR-CVM-04, FR-APT-01: `app/routers/appointments.py`,
+  `app/services/appointments.py`, Clinic > Appointments, demo sessions in `seed/stock.py` `seed_sessions`), and the vaccination history PDF
+  (FR-MYV-07: `app/routers/history.py`, `app/services/pdf.py`). Booking asks the person to share the record with that clinic; it never
+  reserves stock. Tests: `tests/test_appointments.py`, `tests/test_history_pdf.py`, `e2e/appointments.spec.ts`.
+- Still to build (21 Dec): in-app notifications for staff (low stock, new bookings), SMS appointment reminders, catalogue review extras
+  (FR-CAT-01/05), FR-SCH-05 to 10 (needs the reviewed rules file), products per clinic offer (FR-CVM-03),
   clinic vaccination overview (FR-CVM-06). Full status: SRS 3.15.7. Data model in SRS section 5; open medical points to verify (TCV
   start, HPV programme, OPV-0, PCV timing, licensed brands, rabies regimens) in SRS 12.2. Today's Alerts screen is
   still sample data until FR-NTF-01 lands.
