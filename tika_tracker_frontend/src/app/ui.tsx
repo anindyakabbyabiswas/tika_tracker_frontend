@@ -3,12 +3,12 @@ import type { Person } from '../data/mock'
 import { Card } from '../components/Shell'
 
 export type Screen = 'landing' | 'vaccines' | 'register' | 'home' | 'family' | 'profile-person' | 'rabies' | 'scan' | 'ask' | 'reminders' | 'adult' | 'clinic' | 'digital' | 'alerts' | 'profile' | 'employer' | 'agency' | 'admin'
-  | 'clinic-billing' | 'employer-billing' | 'agency-billing' | 'clinic-patients' | 'clinic-vaccines' | 'clinic-stock' | 'agency-clients'
-export const screens: Screen[] = ['landing', 'vaccines', 'register', 'home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'clinic', 'digital', 'alerts', 'profile', 'employer', 'agency', 'admin', 'clinic-billing', 'employer-billing', 'agency-billing', 'clinic-patients', 'clinic-vaccines', 'clinic-stock', 'agency-clients']
+  | 'clinic-billing' | 'employer-billing' | 'agency-billing' | 'clinic-patients' | 'clinic-vaccines' | 'clinic-stock' | 'clinic-appointments' | 'agency-clients' | 'my-vaccinations'
+export const screens: Screen[] = ['landing', 'vaccines', 'register', 'home', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'clinic', 'digital', 'alerts', 'profile', 'employer', 'agency', 'admin', 'clinic-billing', 'employer-billing', 'agency-billing', 'clinic-patients', 'clinic-vaccines', 'clinic-stock', 'clinic-appointments', 'agency-clients', 'my-vaccinations']
 /** SRS 3.13: every screen except the landing page belongs to one panel, which has its own sign-in. */
 export type PanelId = 'family' | 'clinic' | 'employer' | 'agency' | 'admin'
 export const panelOf = (s: Screen): PanelId | null =>
-  s === 'landing' ? null : s === 'clinic' || s === 'clinic-billing' || s === 'clinic-patients' || s === 'clinic-vaccines' || s === 'clinic-stock' ? 'clinic' : s === 'employer' || s === 'employer-billing' ? 'employer'
+  s === 'landing' ? null : s === 'clinic' || s === 'clinic-billing' || s === 'clinic-patients' || s === 'clinic-vaccines' || s === 'clinic-stock' || s === 'clinic-appointments' ? 'clinic' : s === 'employer' || s === 'employer-billing' ? 'employer'
     : s === 'agency' || s === 'agency-billing' || s === 'agency-clients' ? 'agency' : s === 'admin' ? 'admin' : 'family'
 /** The first screen of each panel. */
 export const panelHome: Record<PanelId, Screen> = { family: 'home', clinic: 'clinic', employer: 'employer', agency: 'agency', admin: 'admin' }

@@ -594,6 +594,8 @@ def seed(db: Session) -> dict:
     prices = seed_pricing(db)
     from seed.stock import seed_stock
     prices["stock_lots"] = seed_stock(db)
+    from seed.stock import seed_sessions
+    prices["sessions"] = seed_sessions(db)
     rosters = seed_rosters(db)
     db.commit()
     return {"today": today.isoformat(), "household": 6, "ward_patients": len(WARD_NAMES),
@@ -612,6 +614,8 @@ if __name__ == "__main__":
                    **seed_catalogue(session), **seed_pricing(session)})
             from seed.stock import seed_stock
             print({"stock_lots_added": seed_stock(session)})
+            from seed.stock import seed_sessions
+            print({"sessions_added": seed_sessions(session)})
             session.commit()
         else:
             print(seed(session))

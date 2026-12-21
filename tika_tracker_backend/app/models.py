@@ -1,10 +1,11 @@
 """ORM models. They mirror supabase/migrations/*.sql, which is the source of truth for the schema."""
 import uuid
 from datetime import date, datetime
+from datetime import time as dt_time
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (ARRAY, BigInteger, Boolean, Date, DateTime, Float, ForeignKey, ForeignKeyConstraint, Integer,
-                        LargeBinary, MetaData, Text, func)
+                        LargeBinary, MetaData, Text, Time, func)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -711,8 +712,8 @@ class ClinicSession(Base):
     vaccine_code: Mapped[str | None] = mapped_column(Text, ForeignKey("tika.vaccine.code", ondelete="SET NULL"))
     date: Mapped[date | None] = mapped_column(Date)
     weekday: Mapped[int | None] = mapped_column(Integer)
-    opens: Mapped[str] = mapped_column(Text)   # stored as time; stringy is fine for the ORM
-    closes: Mapped[str] = mapped_column(Text)
+    opens: Mapped[dt_time] = mapped_column(Time)
+    closes: Mapped[dt_time] = mapped_column(Time)
     slot_minutes: Mapped[int] = mapped_column(Integer)
     capacity: Mapped[int] = mapped_column(Integer)
     active: Mapped[bool] = mapped_column(Boolean, default=True)

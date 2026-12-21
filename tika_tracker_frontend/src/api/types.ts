@@ -227,3 +227,26 @@ export interface CatalogueList { total: number; vaccines: { code: string; name: 
 export interface PlanItemOut { vaccine_code: string; vaccine: LocalisedName; status: 'interested' | 'planned' | 'deferred' | 'declined' | 'contraindicated'; note: string | null; updated_at: string }
 
 export interface ClinicChoice { id: string; name: string; ward: string; hours: string | null }
+
+// ---------- Find a clinic, booking, clinic sessions (FR-MYV-06, FR-APT-01, FR-CVM-04) ----------
+export interface ClinicOfferRow {
+  clinic_id: string; name: string; ward: string; phone: string | null; hours: string | null
+  availability: 'available' | 'out_of_stock' | 'paused'; in_stock: boolean | null
+  price: number | null; admin_fee: number | null; epi_free: boolean; next_free_slot: string | null
+}
+export interface FindClinicOut { vaccine_code: string; vaccine: LocalisedName; clinics: ClinicOfferRow[]; notice_en: string; notice_bn: string }
+export interface SlotRow { start: string; end: string; free: number }
+export type ApptStatus = 'booked' | 'cancelled' | 'attended' | 'no_show'
+export interface AppointmentRow {
+  id: string; tika_id: string; person: LocalisedName; clinic_id: string; clinic_name: string; clinic_phone: string | null
+  vaccine_code: string; vaccine: LocalisedName; slot_start: string; slot_end: string; status: ApptStatus; reason: string | null; can_cancel: boolean
+}
+export interface SessionRow {
+  id?: string; vaccine_code: string | null; date: string | null; weekday: number | null
+  opens: string; closes: string; slot_minutes: number; capacity: number
+}
+export interface ClinicApptRow {
+  id: string; slot_start: string; slot_end: string; status: ApptStatus; vaccine_code: string; vaccine: LocalisedName
+  tika_id: string | null; person: LocalisedName | null; reason: string | null
+}
+export interface ClinicApptsOut { today: string; rows: ClinicApptRow[] }

@@ -37,3 +37,34 @@ def seed_stock(db: Session) -> int:
         added += 1
     db.flush()
     return added
+
+
+def seed_sessions(db: Session) -> int:
+    """Synthetic vaccination days (FR-CVM-04) so Find a clinic and booking have slots on stage. Ward 7: Saturday to
+    Thursday 09:00-13:00, 20-minute slots, 3 places each; Mugda General: Sunday, Tuesday, Thursday 14:00-16:00, 30-minute
+    slots, 2 places each, and it offers rabies and flu at its own (synthetic) prices. Added only when the clinic has no
+    session yet, so a re-run never duplicates and never overwrites what a clinic set."""
+    from datetime import time
+
+    from app.models import ClinicSession
+    added = 0
+    plan = [
+        (CLINIC, [5, 6, 0, 1, 2, 3], time(9), time(13), 20, 3),
+        ("mugda-gen", [6, 1, 3], time(14), time(16), 30, 2),
+    ]
+    for clinic, weekdays, opens, closes, minutes, cap in plan:
+        if db.scalar(select(ClinicSession.id).where(ClinicSession.clinic_id == clinic).limit(1)) is not None:
+            continue
+        for wd in weekdays:
+            db.add(ClinicSession(clinic_id=clinic, weekday=wd, opens=opens, closes=closes,
+                                 slot_minutes=minutes, capacity=cap, active=True))
+            added += 1
+    for clinic, code, price, fee in [("mugda-gen", "RABIES", 42000, 5000), ("mugda-gen", "FLU", 95000, 5000),
+                                     (CLINIC, "RABIES", 38000, 0), (CLINIC, "FLU", 90000, 0)]:
+        row = db.scalar(select(ClinicVaccine).where(ClinicVaccine.clinic_id == clinic, ClinicVaccine.vaccine_code == code))
+        if row is None:
+            db.add(ClinicVaccine(clinic_id=clinic, vaccine_code=code, price_paisa=price, admin_fee_paisa=fee))
+        elif row.price_paisa is None:
+            row.price_paisa, row.admin_fee_paisa = price, fee
+    db.flush()
+    return added

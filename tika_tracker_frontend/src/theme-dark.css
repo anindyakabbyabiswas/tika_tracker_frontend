@@ -439,3 +439,16 @@
 :root[data-theme="dark"] .cert-icon{color:hsl(212,77%,62.3%)}
 :root[data-theme="dark"] .clinic-pick small{color:hsl(209,18%,67.3%)}
 :root[data-theme="dark"] .add-clinic{border-top:1px solid hsl(206,24%,24.0%)}
+:root[data-theme="dark"] .clinic-offers small{color:hsl(207,16%,69.7%)}
+:root[data-theme="dark"] .offer-facts dt{color:hsl(207,16%,69.7%)}
+:root[data-theme="dark"] .slot-btn{border:1px solid hsl(207,40%,30.0%)}
+:root[data-theme="dark"] .slot-btn:hover,:root[data-theme="dark"] .slot-btn:focus-visible{border-color:hsl(212,77%,46.3%);color:hsl(212,77%,62.3%)}
+:root[data-theme="dark"] .share-box{border:1px solid hsl(207,40%,30.0%)}
+:root[data-theme="dark"] .mv-tile span{color:hsl(207,14%,62.4%)}
+:root[data-theme="dark"] .mv-tile.good svg{color:hsl(156,69%,55.2%)}
+:root[data-theme="dark"] .mv-tile.blue svg{color:hsl(212,77%,62.3%)}
+:root[data-theme="dark"] .mv-tile.late svg{color:hsl(0,64%,71.5%)}
+:root[data-theme="dark"] .rec-row{border-top:1px solid hsl(206,24%,24.0%)}
+:root[data-theme="dark"] .rec-row small{color:hsl(207,16%,69.7%)}
+:root[data-theme="dark"] .series-row small{color:hsl(207,16%,69.7%)}
+:root[data-theme="dark"] .session-row{border:1px solid hsl(206,40%,30.0%)}

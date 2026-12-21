@@ -1,4 +1,4 @@
-import { Bell, HeartPulse, House, UsersRound, ScanLine, CircleUserRound, ArrowLeft, Moon, Sun, LayoutDashboard, CreditCard, Contact , Syringe, Package } from 'lucide-react'
+import { Bell, HeartPulse, House, UsersRound, ScanLine, CircleUserRound, ArrowLeft, Moon, Sun, LayoutDashboard, CreditCard, Contact , Syringe, Package, CalendarClock } from 'lucide-react'
 import { AccountMenu, PanelSwitcher } from './panels/AccountMenu'
 import type { PanelId } from '../app/ui'
 import type { ReactNode } from 'react'
@@ -18,7 +18,7 @@ const navItems = (lang: Language) => {
 
 /** Which tab a screen belongs to, so sub-pages keep their parent tab highlighted. */
 export const tabFor = (page: string) =>
-  ({ 'profile-person': 'family', adult: 'family', digital: 'family', rabies: 'home', reminders: 'home' } as Record<string, string>)[page] ?? page
+  ({ 'profile-person': 'family', adult: 'family', digital: 'family', rabies: 'home', reminders: 'home', 'my-vaccinations': 'home', vaccines: 'home' } as Record<string, string>)[page] ?? page
 
 export function Header({ theme, toggleTheme, lang, setLang, onHome, panel, familyNav, orgNav, page, navigate, alertCount = 0 }: {
   theme: 'light' | 'dark'; toggleTheme: () => void; lang: Language; setLang: (v: Language) => void; onHome: () => void
@@ -38,7 +38,7 @@ export function Header({ theme, toggleTheme, lang, setLang, onHome, panel, famil
     </nav>}
     {orgNav && panel && <nav className="top-nav" aria-label={d.authS.panels[panel]}>
       {([[panel, d.authS.dashboard, LayoutDashboard], ...(roster ? [[roster, panel === 'clinic' ? d.patientsS.nav : d.clientsS.nav, Contact] as const] : []),
-        ...(panel === 'clinic' ? [['clinic-vaccines', d.offersS.nav, Syringe] as const, ['clinic-stock', d.stockS.nav, Package] as const] : []),
+        ...(panel === 'clinic' ? [['clinic-vaccines', d.offersS.nav, Syringe] as const, ['clinic-stock', d.stockS.nav, Package] as const, ['clinic-appointments', d.apptS.nav, CalendarClock] as const] : []),
         [billing, d.authS.billing, CreditCard]] as const).map(([id, label, Icon]) =>
         <button key={id} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={17}/>{label}</button>)}
     </nav>}

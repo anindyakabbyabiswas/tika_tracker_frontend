@@ -13,6 +13,8 @@ import { AgencyClientsScreen } from './screens/AgencyClientsScreen'
 import { ClinicPatientsScreen } from './screens/ClinicPatientsScreen'
 import { ClinicVaccinesScreen } from './screens/ClinicVaccinesScreen'
 import { ClinicStockScreen } from './screens/ClinicStockScreen'
+import { ClinicAppointmentsScreen } from './screens/ClinicAppointmentsScreen'
+import { MyVaccinationsScreen } from './screens/MyVaccinationsScreen'
 import { AgencyScreen } from './screens/AgencyScreen'
 import { AppProvider, useApp } from './app/AppContext'
 import { FamilyProvider } from './app/FamilyData'
@@ -37,7 +39,7 @@ import { AlertsScreen } from './screens/AlertsScreen'
 import { VaccinesScreen } from './screens/VaccinesScreen'
 import { AccountScreen } from './screens/AccountScreen'
 
-const familyScreens = ['home', 'vaccines', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'alerts', 'profile', 'digital']
+const familyScreens = ['home', 'vaccines', 'my-vaccinations', 'family', 'profile-person', 'rabies', 'scan', 'ask', 'reminders', 'adult', 'alerts', 'profile', 'digital']
 
 export default function App() {
   return <AppProvider><AuthProvider><FamilyProvider><Shell/></FamilyProvider></AuthProvider></AppProvider>
@@ -91,6 +93,8 @@ function Shell() {
     {screen === 'clinic-patients' && <ClinicPatientsScreen/>}
     {screen === 'clinic-vaccines' && <ClinicVaccinesScreen/>}
     {screen === 'clinic-stock' && <ClinicStockScreen/>}
+    {screen === 'clinic-appointments' && <ClinicAppointmentsScreen/>}
+    {screen === 'my-vaccinations' && <MyVaccinationsScreen/>}
     {screen === 'agency-clients' && <AgencyClientsScreen/>}
     {(screen === 'clinic-billing' || screen === 'employer-billing' || screen === 'agency-billing') && isOrgPanel && <BillingScreen key={panel} panel={panel}/>}
     {screen === 'admin' && <AdminScreen/>}

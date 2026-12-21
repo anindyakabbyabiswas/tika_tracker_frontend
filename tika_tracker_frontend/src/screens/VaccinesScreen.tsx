@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Info, Search, X } from 'lucide-react'
+import { CalendarClock, Info, Search, X } from 'lucide-react'
 import { Card, PageTitle } from '../components/Shell'
+import { FindClinicDialog } from '../components/FindClinicDialog'
 import { useApp } from '../app/AppContext'
 import { useFamily } from '../app/FamilyData'
 import { api, ApiError } from '../api/client'
@@ -64,6 +65,7 @@ function VaccineDetailDialog({ code, onClose }: { code: string; onClose: () => v
   const [status, setStatus] = useState<PlanStatus>('interested')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [finding, setFinding] = useState(false)
   useEffect(() => {
     api<VaccineDetail>('family', `/catalogue/vaccines/${encodeURIComponent(code)}`).then(setDet).catch(() => setErr(s.loadFailed))
     api<VaccinePrices>('family', `/catalogue/vaccines/${encodeURIComponent(code)}/prices`).then(setPrices).catch(() => setPrices(null))
@@ -94,6 +96,7 @@ function VaccineDetailDialog({ code, onClose }: { code: string; onClose: () => v
       {facts.filter(([, v]) => v).map(([label, text]) => <p key={label}><b>{label}</b><br/>{text}</p>)}
       {det.products.length > 0 && <p><b>{s.brands}</b><br/>{det.products.map(x => x.brand).join(', ')}</p>}
 
+      <button className="btn primary find-clinic-btn" onClick={() => setFinding(true)}><CalendarClock size={14}/> {d.apptS.findBtn}</button>
       <h3>{s.priceTitle}</h3>
       <p className="privacy-line"><Info size={14}/> {prices?.disclaimer ?? s.priceNotice}</p>
       {prices && prices.observations.length === 0 && <p className="muted-copy">{p.research[prices.research_status]}{prices.research_note ? `: ${prices.research_note}` : ''}</p>}
@@ -117,5 +120,6 @@ function VaccineDetailDialog({ code, onClose }: { code: string; onClose: () => v
       {det.sources.length > 0 && <><h3>{s.sources}</h3><ul>{det.sources.map((x, i) => <li key={i}>{x.organisation}: {x.url ? <a href={x.url} target="_blank" rel="noreferrer noopener">{x.title}</a> : x.title}{x.published_on ? ` (${x.published_on})` : ''}</li>)}</ul></>}
       <p className="privacy-line"><Info size={14}/> {s.notAdvice}</p>
     </>}
+    {finding && <FindClinicDialog code={code} defaultWho={who} onClose={() => setFinding(false)}/>}
   </div></div>
 }
